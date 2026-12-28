@@ -49,25 +49,29 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  /* White text has at least 5:1 contrast on both ends. */
-  --gradient-primary: linear-gradient(135deg, #6d28d9, #9333ea);
+  --background: #f7f3ff;
+  --foreground: #1e1033;
+  --card: #ffffff;
+  --card-foreground: #1e1033;
+  --popover: #ffffff;
+  --popover-foreground: #1e1033;
+  /* White text has at least 4.5:1 contrast along all of these. */
+  --gradient-primary: linear-gradient(135deg, #6d28d9, #9333ea 55%, #c026d3);
+  --gradient-sidebar: linear-gradient(180deg, #5b21b6, #7e22ce 55%, #a21caf);
+  --gradient-heading: linear-gradient(90deg, #6d28d9, #c026d3);
+  --gradient-page: linear-gradient(160deg, #f3ebff, #faf7ff 45%, #fbeaff);
+  --gradient-column: linear-gradient(180deg, #e4d6ff, #f3ecff);
   --primary: #9333ea;
   --primary-foreground: #ffffff;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: #ede4ff;
+  --secondary-foreground: #1e1033;
+  --muted: #f1eaff;
+  --muted-foreground: #645880;
+  --accent: #ede4ff;
+  --accent-foreground: #1e1033;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: #dccff7;
+  --input: #cdbcf0;
   --ring: #9333ea;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -86,23 +90,27 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: #9333ea;
+  --gradient-sidebar: linear-gradient(180deg, #2e1065, #581c87 55%, #701a75);
+  --gradient-heading: linear-gradient(90deg, #c4b5fd, #f0abfc);
+  --gradient-page: linear-gradient(160deg, #1a0d30, #120920 45%, #200c2e);
+  --gradient-column: linear-gradient(180deg, #35205f, #1a1030);
+  --background: #120920;
+  --foreground: #f6f1ff;
+  --card: #1e1235;
+  --card-foreground: #f6f1ff;
+  --popover: #241640;
+  --popover-foreground: #f6f1ff;
+  --primary: #a855f7;
   --primary-foreground: #ffffff;
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: #382460;
+  --secondary-foreground: #f6f1ff;
+  --muted: #2a1a4a;
+  --muted-foreground: #b9a9d9;
+  --accent: #382460;
+  --accent-foreground: #f6f1ff;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: #3c2a63;
+  --input: #4c377a;
   --ring: #9333ea;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -125,9 +133,22 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image: var(--gradient-page);
+    background-attachment: fixed;
   }
   html {
     @apply font-sans;
+  }
+  h1 {
+    width: fit-content;
+    background-image: var(--gradient-heading);
+    background-clip: text;
+    color: transparent;
+  }
+  @media (forced-colors: active) {
+    h1 {
+      color: CanvasText;
+    }
   }
 }
 
@@ -140,7 +161,25 @@
     /* Without this the gradient repeats under the transparent border. */
     background-origin: border-box;
   }
+  /* Lists that sit directly on the page get the same surface as cards. */
+  main > [data-slot="table-container"],
+  main > form > [data-slot="table-container"] {
+    @apply rounded-xl border bg-card shadow-sm;
+  }
+  [data-slot="table-header"] {
+    @apply bg-muted;
+  }
   [data-slot="button"][data-variant="default"]:hover {
     filter: brightness(1.12);
   }
+}
+
+@utility bg-gradient-brand {
+  background-image: var(--gradient-primary);
+}
+@utility bg-gradient-sidebar {
+  background-image: var(--gradient-sidebar);
+}
+@utility bg-gradient-column {
+  background-image: var(--gradient-column);
 }

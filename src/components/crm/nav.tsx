@@ -53,11 +53,11 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
-              active && "bg-muted font-medium text-foreground",
+              "flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-white/85 hover:bg-white/10 hover:text-white",
+              active && "bg-white/15 font-medium text-white",
             )}
           >
-            <Icon className={cn("size-4", active && "text-primary")} aria-hidden />
+            <Icon className="size-4" aria-hidden />
             {label}
           </Link>
         );
@@ -72,6 +72,7 @@ export function SignOutButton() {
     <Button
       variant="ghost"
       size="sm"
+      className="hover:bg-white/10 hover:text-white dark:hover:bg-white/10"
       onClick={async () => {
         await authClient.signOut();
         router.push("/login");

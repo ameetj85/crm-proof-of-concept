@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
-import { Empty, PageHeader, Section } from "@/components/crm/page-parts";
+import { Empty, PageHeader, Section, StatTiles } from "@/components/crm/page-parts";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -73,14 +73,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Button>
         </Form>
       </PageHeader>
-      <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border p-4">
-            <dt className="text-xs text-muted-foreground">{t.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold">{t.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatTiles tiles={tiles} />
       <div className="grid gap-6">
         <Section title="Conversion by stage">
           <Table>
@@ -105,7 +98,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                   <TableCell>
                     <div
                       aria-hidden
-                      className="h-4 rounded-r bg-primary"
+                      className="h-4 rounded-r bg-gradient-brand"
                       style={{ width: `${(s.rate ?? 0) * 100}%` }}
                     />
                   </TableCell>

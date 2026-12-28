@@ -80,7 +80,7 @@ function Column({ stage, deals, children }: { stage: Stage; deals: Card[]; child
       ref={setNodeRef}
       aria-label={stage.name}
       className={cn(
-        "flex min-h-64 w-64 shrink-0 flex-col gap-2 rounded-xl bg-muted/50 p-2",
+        "flex min-h-64 w-64 shrink-0 flex-col gap-2 rounded-xl border bg-gradient-column p-2",
         isOver && "ring-2 ring-ring",
       )}
     >
@@ -114,7 +114,7 @@ function DealCard({
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       className={cn(
         // grid-cols-1 caps the content at the card's width; without it, long names stretch the card.
-        "grid grid-cols-1 gap-2 rounded-lg border bg-background p-2.5 text-sm",
+        "grid grid-cols-1 gap-2 rounded-lg border bg-card p-2.5 text-sm shadow-sm",
         isDragging && "relative z-10 shadow-lg",
       )}
     >

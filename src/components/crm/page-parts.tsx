@@ -56,7 +56,7 @@ export function FilterBar({
         className="w-56"
       />
       {filters.map((f) => (
-        <NativeSelect key={f.name} name={f.name} aria-label={f.label} defaultValue={get(f.name)}>
+        <NativeSelect key={f.name} className="max-w-52" name={f.name} aria-label={f.label} defaultValue={get(f.name)}>
           <NativeSelectOption value="">{f.emptyLabel}</NativeSelectOption>
           {f.options.map((o) => (
             <NativeSelectOption key={o.value} value={o.value}>
@@ -159,13 +159,26 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="rounded-xl border p-4">
+    <section aria-label={title} className="rounded-xl border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{title}</h2>
         {action}
       </div>
       {children}
     </section>
+  );
+}
+
+export function StatTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+  return (
+    <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="rounded-xl bg-gradient-brand p-4 text-white shadow-sm">
+          <dt className="text-xs">{t.label}</dt>
+          <dd className="mt-1 text-2xl font-semibold">{t.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

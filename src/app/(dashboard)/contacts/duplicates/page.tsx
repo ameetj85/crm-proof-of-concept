@@ -17,7 +17,7 @@ export default async function DuplicatesPage() {
       {groups.length === 0 && <Empty>No contacts share an email or phone number.</Empty>}
       <ul className="grid gap-4">
         {groups.map(([first, ...others]) => (
-          <li key={[first, ...others].map((c) => c.id).join()} className="rounded-xl border p-4 text-sm">
+          <li key={[first, ...others].map((c) => c.id).join()} className="rounded-xl border bg-card p-4 text-sm">
             <Person contact={first} />
             {others.map((c) => (
               <div key={c.id} className="mt-2 flex items-center justify-between gap-3 border-t pt-2">

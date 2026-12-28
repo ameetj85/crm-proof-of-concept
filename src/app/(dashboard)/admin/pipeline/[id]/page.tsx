@@ -39,7 +39,7 @@ export default async function PlaybookPage({ params }: PageProps<"/admin/pipelin
       {stage.playbook.length === 0 && <Empty>No steps yet.</Empty>}
       <ul className="grid gap-2">
         {stage.playbook.map((item) => (
-          <li key={item.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm">
+          <li key={item.id} className="flex items-center gap-3 rounded-xl border bg-card p-3 text-sm">
             <Badge variant="outline">{item.kind}</Badge>
             <span className="mr-auto font-medium">
               {item.title} {item.required && <Badge variant="secondary">Required</Badge>}

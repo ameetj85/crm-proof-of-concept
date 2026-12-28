@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader, Section } from "@/components/crm/page-parts";
+import { PageHeader, Section, StatTiles } from "@/components/crm/page-parts";
 import { TaskList } from "@/components/crm/task-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isRep, ownedBy, requireUser } from "@/lib/access";
@@ -60,14 +60,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title={isRep(user) ? "My dashboard" : "Team dashboard"} />
-      <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border p-4">
-            <dt className="text-xs text-muted-foreground">{t.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold">{t.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatTiles tiles={tiles} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Section title="Open pipeline by stage">
           <Table>
@@ -91,7 +84,7 @@ export default async function DashboardPage() {
                   <TableCell>
                     <div
                       aria-hidden
-                      className="h-4 rounded-r bg-primary"
+                      className="h-4 rounded-r bg-gradient-brand"
                       style={{ width: `${(s.value / max) * 100}%` }}
                     />
                   </TableCell>

@@ -2,6 +2,7 @@ import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { deleteActivity, logActivity, setActivityArchived } from "@/actions/activities";
 import { ActionButton, ConfirmButton } from "@/components/crm/action-buttons";
 import { FormDialog, NowField, SelectField, TextareaField } from "@/components/crm/form";
+import { Hint } from "@/components/crm/hint";
 import { LocalTime } from "@/components/crm/local-time";
 import { Empty, Section } from "@/components/crm/page-parts";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +41,7 @@ export async function Timeline({
       action={
         <FormDialog
           title="Log activity"
+          hint="Record a call, email, meeting or note"
           submitLabel="Log activity"
           action={logActivity.bind(null, target)}
           trigger={
@@ -63,7 +65,9 @@ export async function Timeline({
       <ol className="grid gap-4">{active.map(entry)}</ol>
       {archived.length > 0 && (
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Archived ({archived.length})</summary>
+          <Hint hint="Show or hide archived entries">
+            <summary className="cursor-pointer text-muted-foreground">Archived ({archived.length})</summary>
+          </Hint>
           <ol className="mt-3 grid gap-4">{archived.map(entry)}</ol>
         </details>
       )}
@@ -91,6 +95,11 @@ function Entry({
             size="icon-xs"
             variant="ghost"
             aria-label={`${a.archivedAt ? "Restore" : "Archive"} ${a.type}`}
+            hint={
+              a.archivedAt
+                ? "Put this entry back in the timeline"
+                : "Move this entry to the archived list below"
+            }
             action={setActivityArchived.bind(null, a.id, !a.archivedAt)}
           >
             {a.archivedAt ? <ArchiveRestore /> : <Archive />}
@@ -102,6 +111,7 @@ function Entry({
             variant="ghost"
             aria-label={`Delete ${a.type}`}
             title="Delete this activity?"
+            hint="Delete this entry for good"
             description="It will be removed from the timeline for everyone. This can't be undone."
             confirmLabel="Delete"
             action={deleteActivity.bind(null, a.id)}

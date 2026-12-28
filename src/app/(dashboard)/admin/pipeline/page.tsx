@@ -6,6 +6,7 @@ import { ActionButton, ConfirmButton } from "@/components/crm/action-buttons";
 import { StageFields } from "@/components/crm/fields";
 import { FormDialog } from "@/components/crm/form";
 import { PageHeader } from "@/components/crm/page-parts";
+import { Hint, HintedLabel } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requirePagePermission } from "@/lib/access";
@@ -24,6 +25,7 @@ export default async function PipelinePage() {
       <PageHeader title="Pipeline stages">
         <FormDialog
           title="New stage"
+          hint="Add a step to the sales pipeline"
           submitLabel="Create stage"
           action={createStage}
           trigger={<Button>New stage</Button>}
@@ -36,7 +38,12 @@ export default async function PipelinePage() {
           <TableRow>
             <TableHead>Stage</TableHead>
             <TableHead>Type</TableHead>
-            <TableHead className="text-right">Win probability</TableHead>
+            <TableHead className="text-right">
+              <HintedLabel
+                label="Win probability"
+                hint="How likely a deal in this stage is to be won. Used for the weighted forecast"
+              />
+            </TableHead>
             <TableHead className="text-right">Deals</TableHead>
             <TableHead>
               <span className="sr-only">Actions</span>
@@ -56,6 +63,7 @@ export default async function PipelinePage() {
                     size="icon-sm"
                     variant="ghost"
                     aria-label={`Move ${s.name} up`}
+                    hint="Move this stage earlier in the pipeline"
                     disabled={i === 0}
                     action={moveStage.bind(null, s.id, "up")}
                   >
@@ -65,18 +73,22 @@ export default async function PipelinePage() {
                     size="icon-sm"
                     variant="ghost"
                     aria-label={`Move ${s.name} down`}
+                    hint="Move this stage later in the pipeline"
                     disabled={i === stages.length - 1}
                     action={moveStage.bind(null, s.id, "down")}
                   >
                     <ArrowDown />
                   </ActionButton>
-                  <Button size="sm" variant="ghost" asChild>
-                    <Link href={`/admin/pipeline/${s.id}`} aria-label={`Playbook for ${s.name}`}>
-                      Playbook ({s._count.playbook})
-                    </Link>
-                  </Button>
+                  <Hint hint="Edit the checklist and message templates for this stage">
+                    <Button size="sm" variant="ghost" asChild>
+                      <Link href={`/admin/pipeline/${s.id}`} aria-label={`Playbook for ${s.name}`}>
+                        Playbook ({s._count.playbook})
+                      </Link>
+                    </Button>
+                  </Hint>
                   <FormDialog
                     title="Edit stage"
+                    hint="Change this stage's name, type or win probability"
                     action={updateStage.bind(null, s.id)}
                     trigger={
                       <Button size="sm" variant="ghost" aria-label={`Edit ${s.name}`}>
@@ -91,6 +103,7 @@ export default async function PipelinePage() {
                     variant="ghost"
                     aria-label={`Delete ${s.name}`}
                     title={`Delete ${s.name}?`}
+                    hint="Delete this stage. It must have no deals"
                     description="A stage can only be deleted once it has no deals."
                     confirmLabel="Delete stage"
                     action={deleteStage.bind(null, s.id)}

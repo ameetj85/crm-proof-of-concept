@@ -13,7 +13,9 @@ export function ImportButton({ entity }: { entity: keyof typeof COLUMNS }) {
     <FormDialog
       title={`Import ${entity}`}
       description={`Columns: ${COLUMNS[entity]}${entity === "leads" ? "" : ", and any custom field by its label"}. Managers can add Owner email. Duplicates are skipped. Up to 2,000 rows.`}
+      hint={`Add many ${entity} at once from a spreadsheet saved as CSV`}
       submitLabel="Import"
+      submitHint="Upload the file and add its rows"
       action={importCsv.bind(null, entity)}
       trigger={<Button variant="outline">Import CSV</Button>}
     >

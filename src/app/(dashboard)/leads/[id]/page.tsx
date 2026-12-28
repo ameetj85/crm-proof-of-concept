@@ -7,13 +7,14 @@ import { LeadFields } from "@/components/crm/fields";
 import { Field, FormDialog, SelectField } from "@/components/crm/form";
 import { LocalTime } from "@/components/crm/local-time";
 import { Details, Empty, PageHeader, Section } from "@/components/crm/page-parts";
+import { Hint } from "@/components/crm/hint";
 import { PriorityBadge } from "@/components/crm/priority-badge";
 import { Timeline } from "@/components/crm/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { can, ownedBy, requireUser } from "@/lib/access";
 import { matching } from "@/lib/duplicates";
-import { fullName } from "@/lib/format";
+import { archiveHint, fullName } from "@/lib/format";
 import { scoreInput } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
 import { companyOptions, contactOptions, ownerOptions } from "@/lib/queries";
@@ -58,15 +59,19 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         }
       >
         {converted && lead.dealId && (
-          <Button asChild>
-            <Link href={`/deals/${lead.dealId}`}>Open deal</Link>
-          </Button>
+          <Hint hint="Go to the deal this lead became">
+            <Button asChild>
+              <Link href={`/deals/${lead.dealId}`}>Open deal</Link>
+            </Button>
+          </Hint>
         )}
         {lead.status === "qualified" && (
           <FormDialog
             title="Convert to deal"
             description="Creates the deal and links the contact and company. The timeline moves with them."
+            hint="Turn this qualified lead into a deal, with its contact and company"
             submitLabel="Convert"
+            submitHint="Create the deal and open it"
             action={convertLead.bind(null, id)}
             trigger={<Button>Convert to deal</Button>}
           >
@@ -105,18 +110,24 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         {!converted && (
           <FormDialog
             title="Edit lead"
+            hint="Change this lead's details"
             action={updateLead.bind(null, id)}
             trigger={<Button variant="outline">Edit</Button>}
           >
             <LeadFields lead={lead} owners={owners} userId={user.id} />
           </FormDialog>
         )}
-        <ActionButton variant="outline" action={setLeadArchived.bind(null, id, !lead.archivedAt)}>
+        <ActionButton
+          variant="outline"
+          hint={archiveHint("lead", lead.archivedAt !== null)}
+          action={setLeadArchived.bind(null, id, !lead.archivedAt)}
+        >
           {lead.archivedAt ? "Restore" : "Archive"}
         </ActionButton>
         {canDelete && (
           <ConfirmButton
             variant="destructive"
+            hint="Delete this lead for good"
             title={`Delete ${fullName(lead)}?`}
             description="Anything it was converted into is kept. This can't be undone."
             confirmLabel="Delete lead"

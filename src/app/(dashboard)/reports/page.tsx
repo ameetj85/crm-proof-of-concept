@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import { Empty, PageHeader, Section, StatTiles } from "@/components/crm/page-parts";
+import { Hint, HintedLabel } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -41,36 +42,54 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   ]);
 
   const tiles = [
-    { label: "Closed revenue", value: formatMoney(pipeline.revenue) },
-    { label: "Deals won", value: String(pipeline.won) },
-    { label: "Win rate", value: percent(pipeline.winRate) },
-    { label: "Average time to win", value: days(pipeline.velocity) },
+    {
+      label: "Closed revenue",
+      value: formatMoney(pipeline.revenue),
+      hint: "Total value of deals won in this period",
+    },
+    { label: "Deals won", value: String(pipeline.won), hint: "Number of deals won in this period" },
+    {
+      label: "Win rate",
+      value: percent(pipeline.winRate),
+      hint: "Deals won as a share of all deals closed, won or lost",
+    },
+    {
+      label: "Average time to win",
+      value: days(pipeline.velocity),
+      hint: "From creating a deal to winning it",
+    },
   ];
 
   return (
     <>
       <PageHeader title={team ? "Reports" : "My reports"}>
         <Form action="/reports" className="flex flex-wrap gap-2">
-          <NativeSelect name="range" aria-label="Period" defaultValue={range.value}>
-            {RANGES.map((r) => (
-              <NativeSelectOption key={r.value} value={r.value}>
-                {r.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {owners && (
-            <NativeSelect name="owner" aria-label="Team member" defaultValue={get("owner")}>
-              <NativeSelectOption value="">Whole team</NativeSelectOption>
-              {owners.map((o) => (
-                <NativeSelectOption key={o.value} value={o.value}>
-                  {o.label}
+          <Hint hint="Choose how far back to look, then click Apply">
+            <NativeSelect name="range" aria-label="Period" defaultValue={range.value}>
+              {RANGES.map((r) => (
+                <NativeSelectOption key={r.value} value={r.value}>
+                  {r.label}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
+          </Hint>
+          {owners && (
+            <Hint hint="Choose one person or the whole team, then click Apply">
+              <NativeSelect name="owner" aria-label="Team member" defaultValue={get("owner")}>
+                <NativeSelectOption value="">Whole team</NativeSelectOption>
+                {owners.map((o) => (
+                  <NativeSelectOption key={o.value} value={o.value}>
+                    {o.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Hint>
           )}
-          <Button type="submit" variant="outline">
-            Apply
-          </Button>
+          <Hint hint="Update the report">
+            <Button type="submit" variant="outline">
+              Apply
+            </Button>
+          </Hint>
         </Form>
       </PageHeader>
       <StatTiles tiles={tiles} />
@@ -80,18 +99,32 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             <TableHeader>
               <TableRow>
                 <TableHead>Stage</TableHead>
-                <TableHead className="text-right">Entered</TableHead>
-                <TableHead className="text-right">Moved forward</TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel
+                    label="Entered"
+                    hint="Deals that were in this stage at some point, including ones still there"
+                  />
+                </TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel label="Moved forward" hint="Deals that went on to a later stage" />
+                </TableHead>
                 <TableHead className="w-1/3">
                   <span className="sr-only">Conversion bar</span>
                 </TableHead>
-                <TableHead className="text-right">Conversion</TableHead>
-                <TableHead className="text-right">Average time in stage</TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel label="Conversion" hint="Moved forward as a share of entered" />
+                </TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel
+                    label="Average time in stage"
+                    hint="Only counts deals that have left the stage"
+                  />
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pipeline.conversion.map((s) => (
-                <TableRow key={s.id} title={`${s.name}: ${s.advanced} of ${s.entered} deals moved forward`}>
+                <TableRow key={s.id}>
                   <TableCell>{s.name}</TableCell>
                   <TableCell className="text-right tabular-nums">{s.entered}</TableCell>
                   <TableCell className="text-right tabular-nums">{s.advanced}</TableCell>

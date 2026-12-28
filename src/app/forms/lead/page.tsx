@@ -18,7 +18,11 @@ export default async function LeadFormPage({ searchParams }: PageProps<"/forms/l
       ) : (
         <>
           <h1 className="text-xl font-semibold">Contact us</h1>
-          <ActionForm action={submitLeadForm.bind(null, String(source))} submitLabel="Send">
+          <ActionForm
+            action={submitLeadForm.bind(null, String(source))}
+            submitLabel="Send"
+            submitHint="Send us your message"
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field name="firstName" label="First name" autoComplete="given-name" />
               <Field name="lastName" label="Last name" autoComplete="family-name" />

@@ -33,4 +33,6 @@ export function scoreBreakdown({ companySize, events, activities }: ScoreInput) 
   return rows.filter((r) => r.points > 0);
 }
 
+export const PRIORITY_HINT =
+  "Points from company size, form and email engagement, and logged activity. Hot: 50 or more. Warm: 20 to 49. Cold: under 20";
 export const priority = (score: number) => (score >= 50 ? "hot" : score >= 20 ? "warm" : "cold");

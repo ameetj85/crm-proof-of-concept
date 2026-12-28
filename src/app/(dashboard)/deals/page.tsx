@@ -11,6 +11,7 @@ import {
   PageHeader,
   Pagination,
 } from "@/components/crm/page-parts";
+import { Hint } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isRep, requireUser } from "@/lib/access";
@@ -50,12 +51,21 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
   return (
     <>
       <PageHeader title="Deals">
-        <Button variant="outline" asChild>
-          <Link href={isList ? "/deals" : "/deals?view=list"}>{isList ? "Board view" : "List view"}</Link>
-        </Button>
+        <Hint
+          hint={
+            isList
+              ? "Show deals as cards you can drag between stages"
+              : "Show deals as a table you can filter and export"
+          }
+        >
+          <Button variant="outline" asChild>
+            <Link href={isList ? "/deals" : "/deals?view=list"}>{isList ? "Board view" : "List view"}</Link>
+          </Button>
+        </Hint>
         {isList && <ExportButton entity="deals" params={{ q, stage, owner, archived }} />}
         <FormDialog
           title="New deal"
+          hint="Add a deal to the pipeline"
           submitLabel="Create deal"
           action={createDeal}
           trigger={<Button>New deal</Button>}
@@ -72,6 +82,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
       <FilterBar
         path="/deals"
         get={get}
+        searchHint="Search by deal title"
         hidden={isList ? { view: "list" } : {}}
         filters={[
           ...(isList ? [{ name: "stage", label: "Stage", emptyLabel: "All stages", options: stages }] : []),

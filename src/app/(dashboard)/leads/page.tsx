@@ -11,6 +11,7 @@ import {
   PageHeader,
   Pagination,
 } from "@/components/crm/page-parts";
+import { HintedLabel } from "@/components/crm/hint";
 import { PriorityBadge } from "@/components/crm/priority-badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,7 @@ import { leadWhere } from "@/lib/filters";
 import { fullName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { listParams, ownerOptions } from "@/lib/queries";
+import { PRIORITY_HINT } from "@/lib/scoring";
 import { LEAD_STATUSES } from "@/types/crm";
 
 export const metadata: Metadata = { title: "Leads" };
@@ -54,6 +56,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
         <ExportButton entity="leads" params={filters} />
         <FormDialog
           title="New lead"
+          hint="Add an enquiry by hand"
           submitLabel="Create lead"
           action={createLead}
           trigger={<Button>New lead</Button>}
@@ -64,6 +67,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       <FilterBar
         path="/leads"
         get={get}
+        searchHint="Search by name, email or company"
         filters={[
           {
             name: "status",
@@ -84,7 +88,9 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Score</TableHead>
+            <TableHead>
+              <HintedLabel label="Score" hint={PRIORITY_HINT} />
+            </TableHead>
             <TableHead>Name</TableHead>
             <TableHead>Company</TableHead>
             <TableHead>Status</TableHead>

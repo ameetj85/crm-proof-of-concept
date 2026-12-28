@@ -14,6 +14,7 @@ import { GripVertical } from "lucide-react";
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
+import { Hint } from "@/components/crm/hint";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -119,15 +120,17 @@ function DealCard({
       )}
     >
       <div className="flex items-start gap-1">
-        <button
-          type="button"
-          {...listeners}
-          {...attributes}
-          aria-label={`Drag ${deal.title}`}
-          className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground"
-        >
-          <GripVertical className="size-4" />
-        </button>
+        <Hint hint="Drag to another column. With the keyboard, press Space and use the arrow keys">
+          <button
+            type="button"
+            {...listeners}
+            {...attributes}
+            aria-label={`Drag ${deal.title}`}
+            className="-ml-1 cursor-grab touch-none rounded p-0.5 text-muted-foreground"
+          >
+            <GripVertical className="size-4" />
+          </button>
+        </Hint>
         <div className="min-w-0 flex-1">
           <Link href={deal.href} className="font-medium break-words hover:underline">
             {deal.title}
@@ -135,22 +138,24 @@ function DealCard({
         </div>
         <span className="tabular-nums">{deal.value !== undefined && formatMoney(deal.value)}</span>
       </div>
-      <p className="-mt-1.5 truncate pl-5 text-xs text-muted-foreground" title={deal.subtitle}>
-        {deal.subtitle}
-      </p>
-      <NativeSelect
-        size="sm"
-        className="w-full"
-        aria-label={`Stage for ${deal.title}`}
-        value={deal.stageId}
-        onChange={(e) => onMove(deal.id, e.target.value)}
-      >
-        {stages.map((s) => (
-          <NativeSelectOption key={s.id} value={s.id}>
-            {s.name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <Hint hint={deal.subtitle}>
+        <p className="-mt-1.5 truncate pl-5 text-xs text-muted-foreground">{deal.subtitle}</p>
+      </Hint>
+      <Hint hint="Move this card to another column without dragging">
+        <NativeSelect
+          size="sm"
+          className="w-full"
+          aria-label={`Stage for ${deal.title}`}
+          value={deal.stageId}
+          onChange={(e) => onMove(deal.id, e.target.value)}
+        >
+          {stages.map((s) => (
+            <NativeSelectOption key={s.id} value={s.id}>
+              {s.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Hint>
     </article>
   );
 }

@@ -7,13 +7,14 @@ import { DealFields } from "@/components/crm/fields";
 import { FormDialog } from "@/components/crm/form";
 import { LocalTime } from "@/components/crm/local-time";
 import { Details, PageHeader, Section } from "@/components/crm/page-parts";
+import { Hint } from "@/components/crm/hint";
 import { NewTaskButton, TaskList } from "@/components/crm/task-list";
 import { Playbook } from "@/components/crm/playbook";
 import { Timeline } from "@/components/crm/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { can, isRep, ownedBy, requireUser } from "@/lib/access";
-import { formatDay, formatMoney, fullName } from "@/lib/format";
+import { archiveHint, formatDay, formatMoney, fullName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { companyOptions, contactOptions, ownerOptions, stageOptions } from "@/lib/queries";
 
@@ -55,18 +56,25 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
         }
       >
         {deal.onboarding && !deal.onboarding.cancelledAt ? (
-          <Button variant="outline" asChild>
-            <Link href={`/onboarding/${deal.onboarding.id}`}>Onboarding</Link>
-          </Button>
+          <Hint hint="Open this customer's onboarding plan">
+            <Button variant="outline" asChild>
+              <Link href={`/onboarding/${deal.onboarding.id}`}>Onboarding</Link>
+            </Button>
+          </Hint>
         ) : (
           deal.stage.type === "won" && (
-            <ActionButton variant="outline" action={beginOnboarding.bind(null, id)}>
+            <ActionButton
+              variant="outline"
+              hint="Create an onboarding plan with the standard milestones"
+              action={beginOnboarding.bind(null, id)}
+            >
               Start onboarding
             </ActionButton>
           )
         )}
         <FormDialog
           title="Edit deal"
+          hint="Change this deal's details"
           action={updateDeal.bind(null, id)}
           trigger={<Button variant="outline">Edit</Button>}
         >
@@ -79,12 +87,17 @@ export default async function DealPage({ params }: PageProps<"/deals/[id]">) {
             userId={user.id}
           />
         </FormDialog>
-        <ActionButton variant="outline" action={setDealArchived.bind(null, id, !deal.archivedAt)}>
+        <ActionButton
+          variant="outline"
+          hint={archiveHint("deal", deal.archivedAt !== null)}
+          action={setDealArchived.bind(null, id, !deal.archivedAt)}
+        >
           {deal.archivedAt ? "Restore" : "Archive"}
         </ActionButton>
         {canDelete && (
           <ConfirmButton
             variant="destructive"
+            hint="Delete this deal for good"
             title={`Delete ${deal.title}?`}
             description="Its timeline is deleted too, except entries also logged on a contact. This can't be undone."
             confirmLabel="Delete deal"

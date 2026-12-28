@@ -48,7 +48,11 @@ export default async function MergePage({ searchParams }: PageProps<"/contacts/m
         Choose the value to keep for each field. Tags, deals, tasks and the timeline are combined. The second
         contact is archived.
       </p>
-      <ActionForm action={mergeContacts.bind(null, keep.id, drop.id)} submitLabel="Merge contacts">
+      <ActionForm
+        action={mergeContacts.bind(null, keep.id, drop.id)}
+        submitLabel="Merge contacts"
+        submitHint="Combine both into one contact and archive the other"
+      >
         <Table>
           <TableHeader>
             <TableRow>

@@ -25,6 +25,7 @@ export default async function PlaybookPage({ params }: PageProps<"/admin/pipelin
       <PageHeader title={`${stage.name} playbook`}>
         <FormDialog
           title="Add step"
+          hint="Add a checklist item or message template"
           submitLabel="Add step"
           action={savePlaybookItem.bind(null, id, null)}
           trigger={<Button>Add step</Button>}
@@ -46,6 +47,7 @@ export default async function PlaybookPage({ params }: PageProps<"/admin/pipelin
             </span>
             <FormDialog
               title="Edit step"
+              hint="Change this step"
               action={savePlaybookItem.bind(null, id, item.id)}
               trigger={
                 <Button size="sm" variant="ghost" aria-label={`Edit ${item.title}`}>
@@ -60,6 +62,7 @@ export default async function PlaybookPage({ params }: PageProps<"/admin/pipelin
               variant="ghost"
               aria-label={`Delete ${item.title}`}
               title={`Delete ${item.title}?`}
+              hint="Delete this step from every deal"
               description="It disappears from every deal, including who completed it."
               confirmLabel="Delete step"
               action={deletePlaybookItem.bind(null, item.id)}

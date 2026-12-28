@@ -29,8 +29,10 @@ export default async function UsersPage() {
       <PageHeader title="Users">
         <FormDialog
           title="Invite user"
+          hint="Email someone a link to create their account"
           description="They'll get an email with a link to create their account. Inviting the same address again replaces the old link."
           submitLabel="Send invitation"
+          submitHint="Email the invitation now"
           action={inviteUser}
           trigger={<Button>Invite user</Button>}
         >
@@ -77,6 +79,7 @@ export default async function UsersPage() {
                       size="sm"
                       variant="outline"
                       aria-label={`Unban ${u.email}`}
+                      hint="Let this person sign in again"
                       action={setUserBanned.bind(null, u.id, false)}
                     >
                       Unban
@@ -86,6 +89,7 @@ export default async function UsersPage() {
                       size="sm"
                       variant="outline"
                       aria-label={`Ban ${u.email}`}
+                      hint="Sign this person out and block them. Their records are kept"
                       title={`Ban ${u.name}?`}
                       description="They are signed out immediately and can't sign in again until unbanned. Their records are kept."
                       confirmLabel="Ban user"
@@ -113,6 +117,7 @@ export default async function UsersPage() {
                   variant="outline"
                   className="ml-auto"
                   aria-label={`Revoke ${i.email}`}
+                  hint="Cancel this invitation so its link stops working"
                   action={revokeInvitation.bind(null, i.id)}
                 >
                   Revoke

@@ -54,6 +54,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
         <ExportButton entity="companies" params={filters} />
         <FormDialog
           title="New company"
+          hint="Add a company by hand"
           submitLabel="Create company"
           action={createCompany}
           trigger={<Button>New company</Button>}
@@ -64,6 +65,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/compan
       <FilterBar
         path="/companies"
         get={get}
+        searchHint="Search by name, domain or industry"
         filters={[
           {
             name: "tag",

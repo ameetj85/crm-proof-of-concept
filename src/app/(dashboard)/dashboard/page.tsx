@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader, Section, StatTiles } from "@/components/crm/page-parts";
+import { HintedLabel } from "@/components/crm/hint";
 import { TaskList } from "@/components/crm/task-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isRep, ownedBy, requireUser } from "@/lib/access";
@@ -48,12 +49,25 @@ export default async function DashboardPage() {
   const max = Math.max(1, ...open.map((s) => s.value));
 
   const tiles = [
-    { label: "Open pipeline", value: formatMoney(pipeline) },
-    { label: "Weighted forecast", value: formatMoney(forecast) },
-    { label: `Won, last ${WINDOW_DAYS} days`, value: formatMoney(won.reduce((s, d) => s + d.value, 0)) },
+    {
+      label: "Open pipeline",
+      value: formatMoney(pipeline),
+      hint: "Total value of deals that are still open",
+    },
+    {
+      label: "Weighted forecast",
+      value: formatMoney(forecast),
+      hint: "Open deals, each multiplied by its stage's win probability",
+    },
+    {
+      label: `Won, last ${WINDOW_DAYS} days`,
+      value: formatMoney(won.reduce((s, d) => s + d.value, 0)),
+      hint: "Total value of deals won in this period",
+    },
     {
       label: `Win rate, last ${WINDOW_DAYS} days`,
       value: closed.length ? `${Math.round((won.length / closed.length) * 100)}%` : "—",
+      hint: "Deals won as a share of all deals closed, won or lost",
     },
   ];
 
@@ -76,11 +90,10 @@ export default async function DashboardPage() {
             </TableHeader>
             <TableBody>
               {open.map((s) => (
-                <TableRow
-                  key={s.id}
-                  title={`${s.name}: ${formatMoney(s.value)}, ${s.probability}% win probability`}
-                >
-                  <TableCell>{s.name}</TableCell>
+                <TableRow key={s.id}>
+                  <TableCell>
+                    <HintedLabel label={s.name} hint={`${s.probability}% win probability`} />
+                  </TableCell>
                   <TableCell>
                     <div
                       aria-hidden

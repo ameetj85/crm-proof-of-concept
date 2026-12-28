@@ -45,6 +45,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
       <FilterBar
         path="/admin/audit"
         get={get}
+        searchHint="Search by person or by what changed"
         filters={[
           {
             name: "type",

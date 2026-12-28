@@ -2,6 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Option } from "@/components/crm/form";
+import { Hint, HintedLabel } from "@/components/crm/hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,17 +29,19 @@ export function PageHeader({
   );
 }
 
-export type Filter = { name: string; label: string; options: Option[]; emptyLabel: string };
+export type Filter = { name: string; label: string; options: Option[]; emptyLabel: string; hint?: string };
 
 /** A plain GET form, so filters live in the URL. */
 export function FilterBar({
   path,
   get,
+  searchHint,
   filters,
   hidden = {},
 }: {
   path: string;
   get: (key: string) => string;
+  searchHint: string;
   filters: Filter[];
   hidden?: Record<string, string>;
 }) {
@@ -47,27 +50,33 @@ export function FilterBar({
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Input
-        name="q"
-        type="search"
-        placeholder="Search"
-        aria-label="Search"
-        defaultValue={get("q")}
-        className="w-56"
-      />
+      <Hint hint={searchHint}>
+        <Input
+          name="q"
+          type="search"
+          placeholder="Search"
+          aria-label="Search"
+          defaultValue={get("q")}
+          className="w-56"
+        />
+      </Hint>
       {filters.map((f) => (
-        <NativeSelect key={f.name} className="max-w-52" name={f.name} aria-label={f.label} defaultValue={get(f.name)}>
-          <NativeSelectOption value="">{f.emptyLabel}</NativeSelectOption>
-          {f.options.map((o) => (
-            <NativeSelectOption key={o.value} value={o.value}>
-              {o.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <Hint key={f.name} hint={f.hint ?? `Filter by ${f.label.toLowerCase()}, then click Apply`}>
+          <NativeSelect className="max-w-52" name={f.name} aria-label={f.label} defaultValue={get(f.name)}>
+            <NativeSelectOption value="">{f.emptyLabel}</NativeSelectOption>
+            {f.options.map((o) => (
+              <NativeSelectOption key={o.value} value={o.value}>
+                {o.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Hint>
       ))}
-      <Button type="submit" variant="outline">
-        Apply
-      </Button>
+      <Hint hint="Update the list with this search and these filters">
+        <Button type="submit" variant="outline">
+          Apply
+        </Button>
+      </Hint>
     </Form>
   );
 }
@@ -76,11 +85,13 @@ export function FilterBar({
 export function ExportButton({ entity, params }: { entity: string; params: Record<string, string> }) {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
   return (
-    <Button variant="outline" asChild>
-      <a href={`/api/export/${entity}?${query}`} download>
-        Export CSV
-      </a>
-    </Button>
+    <Hint hint={`Download the ${entity} that match the current filters as a spreadsheet file`}>
+      <Button variant="outline" asChild>
+        <a href={`/api/export/${entity}?${query}`} download>
+          Export CSV
+        </a>
+      </Button>
+    </Hint>
   );
 }
 
@@ -89,6 +100,7 @@ export const ARCHIVED_FILTER: Filter = {
   label: "Status",
   emptyLabel: "Active",
   options: [{ value: "1", label: "Archived" }],
+  hint: "Choose active or archived records, then click Apply",
 };
 
 export function Pagination({
@@ -115,9 +127,17 @@ export function Pagination({
       </span>
       {pages > 1 && (
         <span className="flex items-center gap-3">
-          {page > 1 && <Link href={href(page - 1)}>Previous</Link>}
+          {page > 1 && (
+            <Hint hint={`Go to page ${page - 1}`}>
+              <Link href={href(page - 1)}>Previous</Link>
+            </Hint>
+          )}
           Page {page} of {pages}
-          {page < pages && <Link href={href(page + 1)}>Next</Link>}
+          {page < pages && (
+            <Hint hint={`Go to page ${page + 1}`}>
+              <Link href={href(page + 1)}>Next</Link>
+            </Hint>
+          )}
         </span>
       )}
     </div>
@@ -169,12 +189,14 @@ export function Section({
   );
 }
 
-export function StatTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+export function StatTiles({ tiles }: { tiles: { label: string; value: string; hint: string }[] }) {
   return (
     <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map((t) => (
         <div key={t.label} className="rounded-xl bg-gradient-brand p-4 text-white shadow-sm">
-          <dt className="text-xs">{t.label}</dt>
+          <dt className="text-xs">
+            <HintedLabel label={t.label} hint={t.hint} />
+          </dt>
           <dd className="mt-1 text-2xl font-semibold">{t.value}</dd>
         </div>
       ))}

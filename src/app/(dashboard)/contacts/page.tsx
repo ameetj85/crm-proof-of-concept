@@ -12,6 +12,7 @@ import {
   Pagination,
   Tags,
 } from "@/components/crm/page-parts";
+import { Hint } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ownedBy, requireUser } from "@/lib/access";
@@ -55,13 +56,16 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   return (
     <>
       <PageHeader title="Contacts">
-        <Button variant="outline" asChild>
-          <Link href="/contacts/duplicates">Find duplicates</Link>
-        </Button>
+        <Hint hint="List contacts that share an email or phone number, so you can merge them">
+          <Button variant="outline" asChild>
+            <Link href="/contacts/duplicates">Find duplicates</Link>
+          </Button>
+        </Hint>
         <ImportButton entity="contacts" />
         <ExportButton entity="contacts" params={filters} />
         <FormDialog
           title="New contact"
+          hint="Add a person by hand"
           submitLabel="Create contact"
           action={createContact}
           trigger={<Button>New contact</Button>}
@@ -72,6 +76,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       <FilterBar
         path="/contacts"
         get={get}
+        searchHint="Search by name, email or phone"
         filters={[
           { name: "company", label: "Company", emptyLabel: "All companies", options: companies },
           {

@@ -24,6 +24,7 @@ export default async function FieldsPage() {
       <PageHeader title="Custom fields">
         <FormDialog
           title="New field"
+          hint="Add your own field to contacts or companies"
           description="Drop-down (select) fields also become filters on the list page."
           submitLabel="Create field"
           action={createCustomField}
@@ -51,6 +52,7 @@ export default async function FieldsPage() {
                     </span>
                     <FormDialog
                       title="Edit field"
+                      hint="Change this field's label or options"
                       action={updateCustomField.bind(null, f.id)}
                       trigger={
                         <Button size="sm" variant="ghost" aria-label={`Edit ${f.label}`}>
@@ -73,6 +75,7 @@ export default async function FieldsPage() {
                       variant="ghost"
                       aria-label={`Delete ${f.label}`}
                       title={`Delete ${f.label}?`}
+                      hint="Delete this field and every value saved in it"
                       description={`Its value is erased from ${f._count.values} record(s). This can't be undone.`}
                       confirmLabel="Delete field"
                       action={deleteCustomField.bind(null, f.id)}

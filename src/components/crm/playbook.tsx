@@ -1,6 +1,7 @@
 import { setPlaybookItemDone } from "@/actions/deals";
 import { DoneCheckbox } from "@/components/crm/action-buttons";
 import { CopyButton } from "@/components/crm/form";
+import { Hint } from "@/components/crm/hint";
 import { Section } from "@/components/crm/page-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,13 @@ export async function Playbook({
                 <DoneCheckbox
                   done={Boolean(done)}
                   label={item.title}
+                  hint={
+                    done
+                      ? "Mark this step as not done"
+                      : item.required
+                        ? "Tick when done. The deal can't move forward without it"
+                        : "Tick when done"
+                  }
                   action={setPlaybookItemDone.bind(null, deal.id, item.id)}
                 />
                 <span>{item.title}</span>
@@ -57,15 +65,17 @@ export async function Playbook({
             <li key={item.id} className="grid gap-2">
               <div className="flex items-center gap-2">
                 <span className="mr-auto font-medium">{item.title}</span>
-                <CopyButton text={body} />
+                <CopyButton text={body} hint="Copy this message to paste anywhere" />
                 {contact?.email && (
-                  <Button variant="outline" asChild>
-                    <a
-                      href={`mailto:${contact.email}?subject=${encodeURIComponent(deal.title)}&body=${encodeURIComponent(body)}`}
-                    >
-                      Write email
-                    </a>
-                  </Button>
+                  <Hint hint="Open your email app with this message filled in">
+                    <Button variant="outline" asChild>
+                      <a
+                        href={`mailto:${contact.email}?subject=${encodeURIComponent(deal.title)}&body=${encodeURIComponent(body)}`}
+                      >
+                        Write email
+                      </a>
+                    </Button>
+                  </Hint>
                 )}
               </div>
               <p className="rounded-lg bg-muted/50 p-3 whitespace-pre-wrap">{body}</p>

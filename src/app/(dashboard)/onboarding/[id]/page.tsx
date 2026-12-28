@@ -48,6 +48,7 @@ export default async function OnboardingDetailPage({ params }: PageProps<"/onboa
         {owners && (
           <FormDialog
             title="Hand off onboarding"
+            hint="Choose who runs this onboarding"
             action={assignOnboarding.bind(null, id)}
             trigger={<Button variant="outline">Hand off</Button>}
           >
@@ -61,6 +62,7 @@ export default async function OnboardingDetailPage({ params }: PageProps<"/onboa
           action={
             <FormDialog
               title="Add milestone"
+              hint="Add another step to this plan"
               submitLabel="Add milestone"
               action={addMilestone.bind(null, id)}
               trigger={
@@ -82,6 +84,7 @@ export default async function OnboardingDetailPage({ params }: PageProps<"/onboa
                   <DoneCheckbox
                     done={m.doneAt !== null}
                     label={m.title}
+                    hint={m.doneAt ? "Mark this milestone as not done" : "Mark this milestone as done"}
                     action={setMilestoneDone.bind(null, m.id)}
                   />
                   <span className={cn("mr-auto", m.doneAt && "text-muted-foreground line-through")}>
@@ -98,6 +101,7 @@ export default async function OnboardingDetailPage({ params }: PageProps<"/onboa
                       variant="ghost"
                       aria-label={`Delete ${m.title}`}
                       title="Delete this milestone?"
+                      hint="Delete this milestone for good"
                       description="This can't be undone."
                       confirmLabel="Delete"
                       action={deleteMilestone.bind(null, m.id)}

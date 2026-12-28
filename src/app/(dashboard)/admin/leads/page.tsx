@@ -32,7 +32,12 @@ export default async function LeadCapturePage() {
     <>
       <PageHeader title="Lead capture" />
       <div className="grid gap-6">
-        <Section title="Web form" action={<CopyButton text={formUrl} label="Copy link" />}>
+        <Section
+          title="Web form"
+          action={
+            <CopyButton text={formUrl} label="Copy link" hint="Copy the address of the public lead form" />
+          }
+        >
           <p className="text-sm">
             <a className="underline" href={formUrl} target="_blank" rel="noreferrer">
               {formUrl}
@@ -47,6 +52,7 @@ export default async function LeadCapturePage() {
           action={
             <FormDialog
               title="Add rule"
+              hint="Send matching leads to a particular person"
               submitLabel="Add rule"
               action={createRoutingRule}
               trigger={
@@ -87,6 +93,7 @@ export default async function LeadCapturePage() {
                   variant="ghost"
                   aria-label={`Delete rule ${r.value}`}
                   title="Delete this rule?"
+                  hint="Stop routing leads with this rule"
                   description="Leads already assigned stay where they are."
                   confirmLabel="Delete rule"
                   action={deleteRoutingRule.bind(null, r.id)}
@@ -102,7 +109,9 @@ export default async function LeadCapturePage() {
           action={
             <FormDialog
               title="New API key"
+              hint="Let another system send leads here"
               submitLabel="Create key"
+              submitHint="Create the key. It is shown only once"
               action={createApiKey}
               trigger={
                 <Button size="sm" variant="outline">
@@ -133,6 +142,7 @@ export default async function LeadCapturePage() {
                   variant="ghost"
                   aria-label={`Revoke ${k.name}`}
                   title={`Revoke ${k.name}?`}
+                  hint="Stop this key from working"
                   description="Whatever uses this key stops working immediately."
                   confirmLabel="Revoke key"
                   action={revokeApiKey.bind(null, k.id)}

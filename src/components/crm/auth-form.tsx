@@ -15,7 +15,7 @@ export function LoginForm() {
     return { ok: true, redirectTo: "/dashboard" };
   }
   return (
-    <ActionForm action={submit} submitLabel="Sign in">
+    <ActionForm action={submit} submitLabel="Sign in" submitHint="Sign in to the CRM">
       <Field name="email" label="Email" type="email" autoComplete="email" />
       <Field name="password" label="Password" type="password" autoComplete="current-password" />
     </ActionForm>
@@ -24,7 +24,11 @@ export function LoginForm() {
 
 export function AcceptInvitationForm({ token, email }: { token: string; email: string }) {
   return (
-    <ActionForm action={acceptInvitation.bind(null, token)} submitLabel="Create account">
+    <ActionForm
+      action={acceptInvitation.bind(null, token)}
+      submitLabel="Create account"
+      submitHint="Create your account and sign in"
+    >
       <Field name="email" label="Email" type="email" autoComplete="username" value={email} readOnly />
       <Field name="name" label="Name" autoComplete="name" />
       <Field

@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Hint } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -34,11 +35,16 @@ function useAction() {
   return { pending, run };
 }
 
-type ButtonProps = Omit<React.ComponentProps<typeof Button>, "onClick">;
+/** `hint` is required so that no button ships without one. */
+type ButtonProps = Omit<React.ComponentProps<typeof Button>, "onClick"> & { hint: string };
 
-export function ActionButton({ action, ...props }: ButtonProps & { action: Run }) {
+export function ActionButton({ action, hint, ...props }: ButtonProps & { action: Run }) {
   const { pending, run } = useAction();
-  return <Button {...props} disabled={pending || props.disabled} onClick={() => run(action)} />;
+  return (
+    <Hint hint={hint}>
+      <Button {...props} disabled={pending || props.disabled} onClick={() => run(action)} />
+    </Hint>
+  );
 }
 
 export function ConfirmButton({
@@ -46,22 +52,29 @@ export function ConfirmButton({
   title,
   description,
   confirmLabel,
+  hint,
   ...props
 }: ButtonProps & { action: Run; title: string; description: string; confirmLabel: string }) {
   const { pending, run } = useAction();
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button {...props} disabled={pending || props.disabled} />
-      </AlertDialogTrigger>
+      <Hint hint={hint}>
+        <AlertDialogTrigger asChild>
+          <Button {...props} disabled={pending || props.disabled} />
+        </AlertDialogTrigger>
+      </Hint>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => run(action)}>{confirmLabel}</AlertDialogAction>
+          <Hint hint="Go back without changing anything">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+          </Hint>
+          <Hint hint={hint}>
+            <AlertDialogAction onClick={() => run(action)}>{confirmLabel}</AlertDialogAction>
+          </Hint>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -71,20 +84,26 @@ export function ConfirmButton({
 export function DoneCheckbox({
   done,
   label,
+  hint,
   action,
 }: {
   done: boolean;
   label: string;
+  hint: string;
   action: (done: boolean) => Promise<ActionResult>;
 }) {
   const { pending, run } = useAction();
   return (
-    <Checkbox
-      checked={done}
-      disabled={pending}
-      aria-label={label}
-      onCheckedChange={(next) => run(() => action(next === true))}
-    />
+    <Hint hint={hint}>
+      <span className="inline-flex">
+        <Checkbox
+          checked={done}
+          disabled={pending}
+          aria-label={label}
+          onCheckedChange={(next) => run(() => action(next === true))}
+        />
+      </span>
+    </Hint>
   );
 }
 
@@ -103,21 +122,31 @@ export function RoleSelect({
 }) {
   const { pending, run } = useAction();
   return (
-    <NativeSelect
-      size="sm"
-      aria-label={label}
-      value={value}
-      disabled={disabled || pending}
-      onChange={(e) => {
-        const role = e.target.value;
-        run(() => action(role));
-      }}
+    <Hint
+      hint={
+        disabled
+          ? "You can't change your own role. Ask another admin"
+          : "Reps see their own records, managers see everyone's, admins also manage users and settings"
+      }
     >
-      {roles.map((r) => (
-        <NativeSelectOption key={r} value={r}>
-          {r}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      <span className="inline-flex">
+        <NativeSelect
+          size="sm"
+          aria-label={label}
+          value={value}
+          disabled={disabled || pending}
+          onChange={(e) => {
+            const role = e.target.value;
+            run(() => action(role));
+          }}
+        >
+          {roles.map((r) => (
+            <NativeSelectOption key={r} value={r}>
+              {r}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </span>
+    </Hint>
   );
 }

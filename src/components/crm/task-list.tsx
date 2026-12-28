@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Prisma } from "@/generated/prisma/client";
 import { can, isRep, ownedBy, type CurrentUser } from "@/lib/access";
-import { formatDay, fullName, startOfTodayUtc } from "@/lib/format";
+import { archiveHint, formatDay, fullName, startOfTodayUtc } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,7 @@ export function NewTaskButton({
   return (
     <FormDialog
       title="New task"
+      hint="Add a follow-up or to-do with a due date"
       submitLabel="Create task"
       action={createTask}
       trigger={
@@ -76,6 +77,7 @@ export async function TaskList({
             <DoneCheckbox
               done={done}
               label={`Complete ${task.title}`}
+              hint={done ? "Mark this task as not done" : "Mark this task as done"}
               action={setTaskDone.bind(null, task.id)}
             />
             <div className="min-w-0 flex-1">
@@ -102,6 +104,7 @@ export async function TaskList({
             <Badge variant={task.priority === "high" ? "default" : "outline"}>{task.priority}</Badge>
             <FormDialog
               title="Edit task"
+              hint="Edit this task"
               action={updateTask.bind(null, task.id)}
               trigger={
                 <Button size="icon-sm" variant="ghost" aria-label={`Edit ${task.title}`}>
@@ -115,6 +118,7 @@ export async function TaskList({
               size="icon-sm"
               variant="ghost"
               aria-label={`${archived ? "Restore" : "Archive"} ${task.title}`}
+              hint={archiveHint("task", archived)}
               action={setTaskArchived.bind(null, task.id, !archived)}
             >
               {archived ? <ArchiveRestore /> : <Archive />}
@@ -125,6 +129,7 @@ export async function TaskList({
                 variant="ghost"
                 aria-label={`Delete ${task.title}`}
                 title="Delete this task?"
+                hint="Delete this task for good"
                 description="This can't be undone."
                 confirmLabel="Delete"
                 action={deleteTask.bind(null, task.id)}

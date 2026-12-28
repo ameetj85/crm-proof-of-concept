@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { can, isRep, ownedBy, readableCompany, requireUser } from "@/lib/access";
 import { customFields, toCustomValues } from "@/lib/custom-fields";
-import { formatMoney, fullName } from "@/lib/format";
+import { archiveHint, formatMoney, fullName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { ownerOptions } from "@/lib/queries";
 
@@ -58,17 +58,23 @@ export default async function CompanyPage({ params }: PageProps<"/companies/[id]
           <>
             <FormDialog
               title="Edit company"
+              hint="Change this company's details"
               action={updateCompany.bind(null, id)}
               trigger={<Button variant="outline">Edit</Button>}
             >
               <CompanyFields company={company} fields={fields} owners={owners} userId={user.id} />
             </FormDialog>
-            <ActionButton variant="outline" action={setCompanyArchived.bind(null, id, !company.archivedAt)}>
+            <ActionButton
+              variant="outline"
+              hint={archiveHint("company", company.archivedAt !== null)}
+              action={setCompanyArchived.bind(null, id, !company.archivedAt)}
+            >
               {company.archivedAt ? "Restore" : "Archive"}
             </ActionButton>
             {canDelete && (
               <ConfirmButton
                 variant="destructive"
+                hint="Delete this company for good"
                 title={`Delete ${company.name}?`}
                 description="Its contacts and deals are kept but no longer linked to a company. This can't be undone."
                 confirmLabel="Delete company"

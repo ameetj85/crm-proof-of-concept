@@ -19,6 +19,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
       <FilterBar
         path="/tasks"
         get={get}
+        searchHint="Search by task title"
         filters={[
           {
             name: "status",

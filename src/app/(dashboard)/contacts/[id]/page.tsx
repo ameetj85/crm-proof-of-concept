@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { can, ownedBy, requireUser } from "@/lib/access";
 import { customFields, toCustomValues } from "@/lib/custom-fields";
-import { formatMoney, fullName } from "@/lib/format";
+import { archiveHint, formatMoney, fullName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { companyOptions, contactOptions, ownerOptions, stageOptions } from "@/lib/queries";
 
@@ -58,6 +58,7 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
       >
         <FormDialog
           title="Edit contact"
+          hint="Change this contact's details"
           action={updateContact.bind(null, id)}
           trigger={<Button variant="outline">Edit</Button>}
         >
@@ -69,12 +70,17 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
             userId={user.id}
           />
         </FormDialog>
-        <ActionButton variant="outline" action={setContactArchived.bind(null, id, !contact.archivedAt)}>
+        <ActionButton
+          variant="outline"
+          hint={archiveHint("contact", contact.archivedAt !== null)}
+          action={setContactArchived.bind(null, id, !contact.archivedAt)}
+        >
           {contact.archivedAt ? "Restore" : "Archive"}
         </ActionButton>
         {canDelete && (
           <ConfirmButton
             variant="destructive"
+            hint="Delete this contact for good"
             title={`Delete ${fullName(contact)}?`}
             description="Their timeline is deleted too, except entries also logged on a deal. Deals are kept. This can't be undone."
             confirmLabel="Delete contact"
@@ -119,6 +125,7 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
             action={
               <FormDialog
                 title="New deal"
+                hint="Start a deal with this contact"
                 submitLabel="Create deal"
                 action={createDeal}
                 trigger={

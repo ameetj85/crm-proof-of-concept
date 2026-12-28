@@ -1,13 +1,16 @@
 "use client";
 
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useId, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
+import { Hint } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -27,11 +30,13 @@ const FieldErrors = createContext<ActionResult["fieldErrors"]>({});
 export function ActionForm({
   action,
   submitLabel = "Save",
+  submitHint = "Save your changes",
   onDone,
   children,
 }: {
   action: FormAction;
   submitLabel?: string;
+  submitHint?: string;
   /** Not called while the result still needs the user's attention. */
   onDone?: () => void;
   children: ReactNode;
@@ -83,9 +88,13 @@ export function ActionForm({
             ))}
           </div>
         )}
-        <Button type="submit" disabled={pending} className="justify-self-end">
-          {pending ? "Saving…" : confirm ? "Create anyway" : submitLabel}
-        </Button>
+        <Hint
+          hint={confirm ? "Create a separate record even though this looks like a duplicate" : submitHint}
+        >
+          <Button type="submit" disabled={pending} className="justify-self-end">
+            {pending ? "Saving…" : confirm ? "Create anyway" : submitLabel}
+          </Button>
+        </Hint>
       </form>
     </FieldErrors>
   );
@@ -97,26 +106,28 @@ function Secret({ label, value }: { label: string; value: string }) {
       <p className="text-sm">{label}</p>
       <div className="flex gap-2">
         <Input readOnly value={value} aria-label="Value to copy" onFocus={(e) => e.target.select()} />
-        <CopyButton text={value} />
+        <CopyButton text={value} hint="Copy this to the clipboard" />
       </div>
     </div>
   );
 }
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy", hint }: { text: string; label?: string; hint: string }) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(
-          () => toast.success("Copied"),
-          () => toast.error("Couldn't copy. Select the text and copy it yourself."),
-        )
-      }
-    >
-      {label}
-    </Button>
+    <Hint hint={hint}>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() =>
+          navigator.clipboard.writeText(text).then(
+            () => toast.success("Copied"),
+            () => toast.error("Couldn't copy. Select the text and copy it yourself."),
+          )
+        }
+      >
+        {label}
+      </Button>
+    </Hint>
   );
 }
 
@@ -141,24 +152,32 @@ function Report({ created, duplicates, errors }: ImportReport) {
 
 export function FormDialog({
   trigger,
+  hint,
   title,
   description,
   action,
   submitLabel,
+  submitHint = "Save and close this window",
   children,
 }: {
   trigger: ReactNode;
+  /** Explains the trigger button. */
+  hint: string;
   title: string;
   description?: string;
   action: FormAction;
   submitLabel?: string;
+  submitHint?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <Hint hint={hint}>
+        <DialogTrigger asChild>{trigger}</DialogTrigger>
+      </Hint>
       <DialogContent
+        showCloseButton={false}
         className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
         {...(description ? {} : { "aria-describedby": undefined })}
       >
@@ -166,9 +185,21 @@ export function FormDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <ActionForm action={action} submitLabel={submitLabel} onDone={() => setOpen(false)}>
+        <ActionForm
+          action={action}
+          submitLabel={submitLabel}
+          submitHint={submitHint}
+          onDone={() => setOpen(false)}
+        >
           {children}
         </ActionForm>
+        <Hint hint="Close this window. Anything not saved is lost">
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label="Close">
+              <X />
+            </Button>
+          </DialogClose>
+        </Hint>
       </DialogContent>
     </Dialog>
   );

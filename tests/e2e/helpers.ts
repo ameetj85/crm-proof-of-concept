@@ -26,7 +26,7 @@ export async function invite(admin: Page, email: string, role = "rep") {
   const dialog = admin.getByRole("dialog");
   await dialog.getByLabel("Email").fill(email);
   await dialog.getByLabel("Role").selectOption(role);
-  await dialog.getByRole("button", { name: "Create invitation" }).click();
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
   return dialog.getByLabel("Value to copy").inputValue();
 }
 

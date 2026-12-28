@@ -11,7 +11,8 @@ async function main() {
   if (await prisma.user.count({ where: { email: input.data.email } })) {
     throw new Error("Someone with that email already has an account.");
   }
-  console.log(await issueInvitation(input.data.email, input.data.role, "Command line"));
+  const { link } = await issueInvitation(input.data.email, input.data.role, "Command line");
+  console.log(link);
 }
 
 main()

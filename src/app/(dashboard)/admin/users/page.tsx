@@ -29,8 +29,8 @@ export default async function UsersPage() {
       <PageHeader title="Users">
         <FormDialog
           title="Invite user"
-          description="You'll get a link to send them. Inviting the same address again replaces the old link."
-          submitLabel="Create invitation"
+          description="They'll get an email with a link to create their account. Inviting the same address again replaces the old link."
+          submitLabel="Send invitation"
           action={inviteUser}
           trigger={<Button>Invite user</Button>}
         >

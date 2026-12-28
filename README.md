@@ -26,7 +26,9 @@ Open http://localhost:3000. The seed creates these development accounts, all wit
 
 ## Accounts
 
-Registration is by invitation only. An admin creates a link under **Users → Invite user** and sends it to the person; it works once, for 7 days. The app doesn't send email itself.
+Registration is by invitation only. An admin uses **Users → Invite user**, and the person is emailed a link that works once, for 7 days. The admin also sees the link, in case the email can't be sent.
+
+Email uses the `SMTP_*` settings in `.env`; `.env.example` has the values for Gmail. Links point to `BETTER_AUTH_URL`, so set that to the address people actually use.
 
 On a new install without the demo data, create the first admin's link from the command line:
 

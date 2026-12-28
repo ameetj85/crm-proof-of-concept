@@ -6,6 +6,8 @@ import { parseForm, runAction } from "@/lib/action";
 import { ActionError, authorize } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { auth } from "@/lib/auth";
+import { sendEmail } from "@/lib/email";
+import { invitationEmail } from "@/lib/invitation-email";
 import { issueInvitation, pendingInvitation } from "@/lib/invitations";
 import type { Role } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -18,9 +20,15 @@ export async function inviteUser(formData: FormData) {
     if (await prisma.user.count({ where: { email } })) {
       throw new ActionError("Someone with that email already has an account.");
     }
-    const link = await issueInvitation(email, role, user.name);
-    await audit(prisma, user, "invitation.create", email, `Invited ${email} as ${role}`);
-    return { secret: { label: `Send this link to ${email}. It works once, for 7 days.`, value: link } };
+    const { link, expiresAt } = await issueInvitation(email, role, user.name);
+    const result = await sendEmail(invitationEmail({ email, role, invitedBy: user.name, link, expiresAt }));
+    const note = result.sent ? "" : " (email not sent)";
+    await audit(prisma, user, "invitation.create", email, `Invited ${email} as ${role}${note}`);
+    // The invitation is valid either way, so always offer the link.
+    const label = result.sent
+      ? `Invitation emailed to ${email}. You can also share this link. It works once, for 7 days.`
+      : `The email wasn't sent. ${result.reason} The invitation is still valid, so you can send ${email} this link yourself. It works once, for 7 days.`;
+    return { secret: { label, value: link } };
   });
 }
 

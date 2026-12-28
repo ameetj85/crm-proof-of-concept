@@ -105,7 +105,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                   <TableCell>
                     <div
                       aria-hidden
-                      className="h-4 rounded-r bg-[#2a78d6]"
+                      className="h-4 rounded-r bg-primary"
                       style={{ width: `${(s.rate ?? 0) * 100}%` }}
                     />
                   </TableCell>

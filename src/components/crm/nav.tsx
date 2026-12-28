@@ -57,7 +57,7 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
               active && "bg-muted font-medium text-foreground",
             )}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className={cn("size-4", active && "text-primary")} aria-hidden />
             {label}
           </Link>
         );

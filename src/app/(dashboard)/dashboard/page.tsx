@@ -91,7 +91,7 @@ export default async function DashboardPage() {
                   <TableCell>
                     <div
                       aria-hidden
-                      className="h-4 rounded-r bg-[#2a78d6]"
+                      className="h-4 rounded-r bg-primary"
                       style={{ width: `${(s.value / max) * 100}%` }}
                     />
                   </TableCell>

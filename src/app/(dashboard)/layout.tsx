@@ -1,4 +1,5 @@
 import { Nav, SignOutButton } from "@/components/crm/nav";
+import { ThemeToggle } from "@/components/crm/theme-toggle";
 import { requireUser } from "@/lib/access";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
@@ -16,7 +17,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
           <SignOutButton />
         </div>
       </aside>
-      <main className="min-w-0 p-4 md:p-8">{children}</main>
+      <div className="min-w-0">
+        {/* On phones the navigation comes first, so pin the toggle to the top corner instead. */}
+        <div className="absolute top-2 right-3 md:static md:flex md:justify-end md:px-8 md:pt-4">
+          <ThemeToggle />
+        </div>
+        <main className="p-4 md:px-8 md:pt-3 md:pb-8">{children}</main>
+      </div>
     </div>
   );
 }

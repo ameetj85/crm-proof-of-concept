@@ -33,7 +33,8 @@ test("nobody can register without a valid invitation", async ({ page, request, b
   for (const path of ["/register", "/register?token=guess"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Invitation needed" })).toBeVisible();
-    await expect(page.getByRole("button")).toHaveCount(0);
+    await expect(page.locator("form, input")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Create account" })).toHaveCount(0);
   }
   const email = `sneaky-${Date.now()}@crm.local`;
   const headers = { origin: baseURL! };

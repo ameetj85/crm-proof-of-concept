@@ -51,5 +51,6 @@ next-env.d.ts
 /playwright-report/
 /tests/.auth/
 
-# documentation is kept out of the repository
+# only the README is published
 *.md
+!/README.md

@@ -12,16 +12,30 @@ import {
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { LostFields } from "@/components/crm/deal-stage-field";
+import { ActionForm } from "@/components/crm/form";
 import { Hint } from "@/components/crm/hint";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/crm";
 
-type Stage = { id: string; name: string };
-type Card = { id: string; href: string; title: string; value?: number; stageId: string; subtitle: string };
+type Stage = { id: string; name: string; lost?: boolean };
+type Card = {
+  id: string;
+  href: string;
+  title: string;
+  value?: number;
+  stageId: string;
+  subtitle: string;
+  /** Why this card needs attention. */
+  warning?: string;
+};
 
 export function Kanban({
   stages,
@@ -30,8 +44,9 @@ export function Kanban({
 }: {
   stages: Stage[];
   cards: Card[];
-  action: (id: string, stageId: string) => Promise<ActionResult>;
+  action: (id: string, stageId: string, formData?: FormData) => Promise<ActionResult>;
 }) {
+  const [losing, setLosing] = useState<{ id: string; stageId: string; title: string }>();
   const [, startTransition] = useTransition();
   const [cards, applyMove] = useOptimistic(initialCards, (current, move: { id: string; stageId: string }) =>
     current.map((d) => (d.id === move.id ? { ...d, stageId: move.stageId } : d)),
@@ -42,7 +57,10 @@ export function Kanban({
   );
 
   function move(id: string, stageId: string) {
-    if (cards.find((c) => c.id === id)?.stageId === stageId) return;
+    const card = cards.find((c) => c.id === id);
+    if (!card || card.stageId === stageId) return;
+    // The card stays where it is until there's a reason.
+    if (stages.find((s) => s.id === stageId)?.lost) return setLosing({ id, stageId, title: card.title });
     startTransition(async () => {
       applyMove({ id, stageId });
       const result = await action(id, stageId);
@@ -69,6 +87,30 @@ export function Kanban({
           );
         })}
       </div>
+      <Dialog open={losing !== undefined} onOpenChange={(open) => !open && setLosing(undefined)}>
+        {losing && (
+          <DialogContent showCloseButton={false} aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle className="break-words">Mark {losing.title} as lost</DialogTitle>
+            </DialogHeader>
+            <ActionForm
+              action={(formData) => action(losing.id, losing.stageId, formData)}
+              submitLabel="Mark as lost"
+              submitHint="Close the deal and record the reason for the reports"
+              onDone={() => setLosing(undefined)}
+            >
+              <LostFields />
+            </ActionForm>
+            <Hint hint="Leave the deal where it was">
+              <DialogClose asChild>
+                <Button variant="ghost" size="sm" className="justify-self-end">
+                  Cancel
+                </Button>
+              </DialogClose>
+            </Hint>
+          </DialogContent>
+        )}
+      </Dialog>
     </DndContext>
   );
 }
@@ -141,6 +183,11 @@ function DealCard({
       <Hint hint={deal.subtitle}>
         <p className="-mt-1.5 truncate pl-5 text-xs text-muted-foreground">{deal.subtitle}</p>
       </Hint>
+      {deal.warning && (
+        <Badge variant="destructive" className="justify-self-start">
+          {deal.warning}
+        </Badge>
+      )}
       <Hint hint="Move this card to another column without dragging">
         <NativeSelect
           size="sm"

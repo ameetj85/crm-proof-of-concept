@@ -134,6 +134,10 @@ export async function mergeContacts(keepId: string, dropId: string, formData: Fo
         data: {
           ...data,
           phoneKey: pick("phone").phoneKey,
+          // A "no" from either one counts, and any answer beats none.
+          ...(drop.consent === "withdrawn" || keep.consent === "unknown"
+            ? { consent: drop.consent, consentAt: drop.consentAt, consentNote: drop.consentNote }
+            : {}),
           tags: { connect: drop.tags.map((t) => ({ id: t.id })) },
         },
       });
@@ -142,6 +146,7 @@ export async function mergeContacts(keepId: string, dropId: string, formData: Fo
       await tx.task.updateMany(move);
       await tx.deal.updateMany(move);
       await tx.lead.updateMany(move);
+      await tx.attachment.updateMany(move);
       await tx.contact.update({
         where: { id: drop.id },
         data: { archivedAt: new Date(), mergedIntoId: keep.id },

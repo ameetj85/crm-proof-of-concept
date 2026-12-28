@@ -118,6 +118,7 @@ function Entry({
         <LocalTime value={a.occurredAt} />
         <span className="mr-auto">
           {a.owner.name}
+          {a.externalId && " · from Google"}
           {a.editedAt && " · edited"}
           {deal && (
             <>

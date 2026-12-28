@@ -41,7 +41,7 @@ test.describe("reps can't reach each other's records", () => {
     const ownDeal = await createDeal(attacker, own);
     const dealSwap = await swapIdInActions(attacker, ownDeal, targetDeal);
     await attacker.goto(`/deals?q=${encodeURIComponent(own)}`);
-    await attacker.getByLabel(`Stage for ${own}`).selectOption({ label: "Closed Lost" });
+    await attacker.getByLabel(`Stage for ${own}`).selectOption({ label: "Closed Won" });
     await expect(attacker.getByText("Deal not found.")).toBeVisible();
     expect(dealSwap.count).toBe(1);
 

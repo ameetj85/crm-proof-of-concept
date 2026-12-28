@@ -14,14 +14,24 @@ import {
 import { Hint } from "@/components/crm/hint";
 import { SavedFilters, SortHead } from "@/components/crm/list-tools";
 import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isRep, requireUser } from "@/lib/access";
+import { customFields } from "@/lib/custom-fields";
+import { STALLED_DAYS, stalledReason, stalledWhere } from "@/lib/stalled";
 import { dealWhere } from "@/lib/filters";
 import { formatDay, formatMoney } from "@/lib/format";
 import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
-import { companyOptions, contactOptions, listParams, ownerOptions, stageOptions } from "@/lib/queries";
+import {
+  companyOptions,
+  contactOptions,
+  customFilters,
+  listParams,
+  ownerOptions,
+  stageOptions,
+} from "@/lib/queries";
 import { DEFAULT_SORT, dealOrder } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Deals" };
@@ -30,32 +40,39 @@ const BOARD_LIMIT = 500;
 
 export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
   const user = await requireUser();
-  const { get, page, skip, take } = await listParams(searchParams);
+  const { get, custom, page, skip, take } = await listParams(searchParams);
   const [q, stage, owner, archived] = [get("q"), get("stage"), get("owner"), get("archived")];
   const isList = get("view") === "list";
 
   // The board always shows every stage of the active deals.
   const boardGet = (key: string) => (key === "stage" || key === "archived" ? "" : get(key));
-  const where = dealWhere(user, isList ? get : boardGet);
-  const [deals, total, stages, companies, contacts, owners] = await Promise.all([
-    prisma.deal.findMany({
-      where,
-      orderBy: dealOrder(isList ? get("sort") : ""),
-      skip: isList ? skip : 0,
-      take: isList ? take : BOARD_LIMIT,
-      include: { stage: true, company: { select: { name: true } }, owner: { select: { name: true } } },
-    }),
-    prisma.deal.count({ where }),
-    stageOptions(),
-    companyOptions(user),
-    contactOptions(user),
-    ownerOptions(user),
-  ]);
+  const where = dealWhere(user, isList ? get : boardGet, custom);
+  const [deals, total, stages, companies, contacts, owners, fields, fieldFilters, stalled] =
+    await Promise.all([
+      prisma.deal.findMany({
+        where,
+        orderBy: dealOrder(isList ? get("sort") : ""),
+        skip: isList ? skip : 0,
+        take: isList ? take : BOARD_LIMIT,
+        include: { stage: true, company: { select: { name: true } }, owner: { select: { name: true } } },
+      }),
+      prisma.deal.count({ where }),
+      stageOptions(),
+      companyOptions(user),
+      contactOptions(user),
+      ownerOptions(user),
+      customFields("deal"),
+      customFilters("deal"),
+      prisma.deal.findMany({ where: { AND: [where, stalledWhere()] }, select: { id: true } }),
+    ]);
+  const needsPush = new Set(stalled.map((d) => d.id));
 
   const filters: Record<string, string> = {
     view: isList ? "list" : "",
     q,
     owner,
+    stalled: get("stalled"),
+    ...custom,
     // The board has no use for these.
     ...(isList ? { stage, archived, sort: get("sort") } : {}),
   };
@@ -84,6 +101,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
           trigger={<Button>New deal</Button>}
         >
           <DealFields
+            fields={fields}
             stages={stages}
             companies={companies}
             contacts={contacts}
@@ -100,6 +118,14 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
         filters={[
           ...(isList ? [{ name: "stage", label: "Stage", emptyLabel: "All stages", options: stages }] : []),
           ...(owners ? [{ name: "owner", label: "Owner", emptyLabel: "All owners", options: owners }] : []),
+          {
+            name: "stalled",
+            label: "Attention",
+            emptyLabel: "All deals",
+            options: [{ value: "1", label: "Needs attention" }],
+            hint: `Open deals past their close date, or with no activity for ${STALLED_DAYS} days. Then click Apply`,
+          },
+          ...fieldFilters,
           ...(isList ? [ARCHIVED_FILTER] : []),
         ]}
       />
@@ -138,6 +164,11 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
                       <Link href={`/deals/${d.id}`} className="font-medium hover:underline">
                         {d.title}
                       </Link>
+                      {needsPush.has(d.id) && (
+                        <Badge variant="destructive" className="ml-2">
+                          {stalledReason(d)}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>{d.company?.name ?? "—"}</TableCell>
                     <TableCell>{d.stage.name}</TableCell>
@@ -160,7 +191,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
             </p>
           )}
           <Kanban
-            stages={stages.map((s) => ({ id: s.value, name: s.label }))}
+            stages={stages.map((s) => ({ id: s.value, name: s.label, lost: s.type === "lost" }))}
             action={moveDeal}
             cards={deals.map((d) => ({
               id: d.id,
@@ -169,6 +200,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
               value: d.value,
               stageId: d.stageId,
               subtitle: [d.company?.name, isRep(user) ? null : d.owner.name].filter(Boolean).join(" · "),
+              warning: needsPush.has(d.id) ? stalledReason(d) : undefined,
             }))}
           />
         </>

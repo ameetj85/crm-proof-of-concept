@@ -55,10 +55,34 @@ export async function saveCustom(
   recordId: string,
   values: CustomValues,
 ) {
-  const owner = entity === "contact" ? { contactId: recordId } : { companyId: recordId };
+  const owner = {
+    contact: { contactId: recordId },
+    company: { companyId: recordId },
+    deal: { dealId: recordId },
+    lead: { leadId: recordId },
+  }[entity];
   await tx.customFieldValue.deleteMany({ where: { ...owner, fieldId: { in: [...values.keys()] } } });
   const data = [...values].filter(([, v]) => v).map(([fieldId, value]) => ({ fieldId, value, ...owner }));
   if (data.length) await tx.customFieldValue.createMany({ data });
+}
+
+/** Carries a converted lead's values over to fields with the same label and type on the new record. */
+export async function copyLeadCustom(
+  tx: Prisma.TransactionClient,
+  leadId: string,
+  entity: "contact" | "deal",
+  recordId: string,
+) {
+  const [from, to] = await Promise.all([
+    tx.customFieldValue.findMany({ where: { leadId }, include: { field: true } }),
+    tx.customField.findMany({ where: { entity } }),
+  ]);
+  const values: CustomValues = new Map();
+  for (const { field, value } of from) {
+    const twin = to.find((f) => f.type === field.type && f.label.toLowerCase() === field.label.toLowerCase());
+    if (twin && (twin.type !== "select" || optionList(twin).includes(value))) values.set(twin.id, value);
+  }
+  await saveCustom(tx, entity, recordId, values);
 }
 
 export const toCustomValues = (rows: { fieldId: string; value: string }[]): CustomValues =>

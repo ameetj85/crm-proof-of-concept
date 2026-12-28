@@ -23,10 +23,10 @@ export async function searchAll(user: CurrentUser, q: string, take: number) {
   if (!q) return [];
   const get = (key: string) => (key === "q" ? q : "");
   const where = {
-    lead: leadWhere(user, get),
+    lead: leadWhere(user, get, {}),
     contact: contactWhere(user, get, {}),
     company: companyWhere(user, get, {}),
-    deal: dealWhere(user, get),
+    deal: dealWhere(user, get, {}),
   };
   const company = { select: { name: true } } as const;
   const [leads, contacts, companies, deals, ...totals] = await Promise.all([

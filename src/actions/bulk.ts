@@ -38,7 +38,12 @@ const LISTS: Record<
     find: async (tx, user, selection) =>
       (
         await tx.lead.findMany({
-          where: { AND: [ownedBy(user), ticked(selection) ?? leadWhere(user, filter(selection).get)] },
+          where: {
+            AND: [
+              ownedBy(user),
+              ticked(selection) ?? leadWhere(user, filter(selection).get, filter(selection).params),
+            ],
+          },
           take: MAX_ROWS + 1,
         })
       ).map((l) => ({ ...l, label: fullName(l), converted: l.convertedAt !== null })),
@@ -75,7 +80,12 @@ const LISTS: Record<
     find: async (tx, user, selection) =>
       (
         await tx.deal.findMany({
-          where: { AND: [ownedBy(user), ticked(selection) ?? dealWhere(user, filter(selection).get)] },
+          where: {
+            AND: [
+              ownedBy(user),
+              ticked(selection) ?? dealWhere(user, filter(selection).get, filter(selection).params),
+            ],
+          },
           take: MAX_ROWS + 1,
         })
       ).map((d) => ({ ...d, label: d.title })),

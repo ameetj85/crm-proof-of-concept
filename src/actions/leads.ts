@@ -4,6 +4,14 @@ import { headers } from "next/headers";
 import { parseForm, runAction } from "@/lib/action";
 import { ActionError, authorize, ownedBy, resolveOwner } from "@/lib/access";
 import { audit } from "@/lib/audit";
+import {
+  copyLeadCustom,
+  customFields,
+  inputName,
+  parseCustom,
+  saveCustom,
+  toCustomValues,
+} from "@/lib/custom-fields";
 import { onStageEntered } from "@/lib/deal-stage";
 import { duplicateWarning } from "@/lib/duplicates";
 import { fullName } from "@/lib/format";
@@ -35,9 +43,11 @@ export async function createLead(formData: FormData) {
   return runAction(async () => {
     const user = await authorize({ lead: ["create"] });
     const { ownerId, ...data } = parseForm(leadSchema, formData);
+    const custom = parseCustom(await customFields("lead"), (f) => formData.get(inputName(f)));
     const owner = await resolveOwner(user, ownerId);
     const id = await prisma.$transaction(async (tx) => {
       const lead = await tx.lead.create({ data: { ...data, ownerId: owner } });
+      await saveCustom(tx, "lead", lead.id, custom);
       await refreshScore(tx, lead.id);
       await audit(tx, user, "lead.create", lead.id, `Created lead ${fullName(lead)}`);
       await notifyAssigned(tx, user, owner, "lead", { id: lead.id, label: fullName(lead) });
@@ -52,12 +62,18 @@ export async function updateLead(id: string, formData: FormData) {
     const user = await authorize({ lead: ["update"] });
     const { ownerId, ...data } = parseForm(leadSchema, formData);
     const where = { id, ...ownedBy(user) };
-    const before = await prisma.lead.findFirst({ where });
+    const before = await prisma.lead.findFirst({ where, include: { customValues: true } });
     if (!before) throw new ActionError("Lead not found.");
     if (before.convertedAt) throw new ActionError("This lead has already been converted.");
+    const custom = parseCustom(
+      await customFields("lead"),
+      (f) => formData.get(inputName(f)),
+      toCustomValues(before.customValues),
+    );
     const owner = await resolveOwner(user, ownerId, before.ownerId);
     await prisma.$transaction(async (tx) => {
       await tx.lead.update({ where, data: { ...data, ownerId: owner } });
+      await saveCustom(tx, "lead", id, custom);
       await refreshScore(tx, id);
       await audit(tx, user, "lead.update", id, `Updated lead ${fullName(data)}`);
       if (owner !== before.ownerId) {
@@ -145,8 +161,12 @@ export async function convertLead(id: string, formData: FormData) {
             role: lead.jobTitle,
             companyId,
             ownerId,
+            consent: lead.consent,
+            consentAt: lead.consentAt,
+            consentNote: lead.consentNote,
           },
         }));
+      if (!existing) await copyLeadCustom(tx, id, "contact", contact.id);
       const deal = await tx.deal.create({
         data: {
           title: input.title,
@@ -158,6 +178,7 @@ export async function convertLead(id: string, formData: FormData) {
           ownerId,
         },
       });
+      await copyLeadCustom(tx, id, "deal", deal.id);
       await onStageEntered(tx, deal.id, ownerId, stage);
       // The history follows the person onto the new records.
       await tx.activity.updateMany({

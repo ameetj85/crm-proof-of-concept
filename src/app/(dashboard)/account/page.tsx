@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import { setTaskEmails } from "@/actions/personal";
 import { ChangePasswordForm, TwoFactorSettings } from "@/components/crm/account";
 import { DoneCheckbox } from "@/components/crm/action-buttons";
+import { GoogleSettings } from "@/components/crm/google-settings";
 import { Details, PageHeader, Section } from "@/components/crm/page-parts";
 import { requireSignedIn } from "@/lib/access";
+import { listParams } from "@/lib/queries";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "My account" };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   const user = await requireSignedIn();
+  const { get } = await listParams(searchParams);
+  const ready = user.role !== "admin" || user.twoFactor;
   const { taskEmails } = await prisma.user.findUniqueOrThrow({
     where: { id: user.id },
     select: { taskEmails: true },
@@ -32,7 +36,8 @@ export default async function AccountPage() {
             />
           </Section>
           {/* Admins can't change anything else until two-factor sign-in is on. */}
-          {(user.role !== "admin" || user.twoFactor) && (
+          {ready && <GoogleSettings user={user} outcome={get("google")} />}
+          {ready && (
             <Section title="Email">
               <div className="flex items-center gap-2 text-sm">
                 <DoneCheckbox

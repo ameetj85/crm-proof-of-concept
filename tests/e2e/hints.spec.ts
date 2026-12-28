@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createContact, createDeal, stateFile, unique } from "./helpers";
+import { createContact, createDeal, stateFile, submitDialog, unique } from "./helpers";
 
 test.use({ storageState: stateFile("admin") });
 
@@ -13,6 +13,8 @@ async function withoutHint(page: Page) {
         .filter((el) => el.checkVisibility() && !el.closest("[data-hint], [data-sonner-toaster]"))
         // Drop-downs inside a form dialog have a visible label and note instead.
         .filter((el) => !(el.matches("select") && el.closest('[role="dialog"]')))
+        // So does a tick box inside a form.
+        .filter((el) => !(el.closest("form") && el.parentElement?.querySelector("label")))
         .map((el) => el.outerHTML.slice(0, 150)),
     );
 }
@@ -26,6 +28,7 @@ const PAGES = [
   "/deals",
   "/deals?view=list",
   "/onboarding",
+  "/products",
   "/tasks",
   "/reports",
   "/admin/users",
@@ -34,6 +37,7 @@ const PAGES = [
   "/admin/leads",
   "/admin/audit",
   "/admin/backups",
+  "/admin/privacy?email=nobody@example.com",
   "/account",
   "/search?q=a",
   "/tasks?q=a&sort=title",
@@ -66,6 +70,15 @@ test("record pages and their dialogs have hints", async ({ page }) => {
 
   await createDeal(page, unique("Hint deal"));
   expect(await withoutHint(page), "deal").toEqual([]);
+  await page.getByRole("button", { name: "New quote" }).click();
+  expect(await withoutHint(page), "quote dialog").toEqual([]);
+  await submitDialog(page, "Create quote", async (d) => {
+    await d.getByLabel("Description, line 1").fill("Item");
+    await d.getByLabel("Price, line 1").fill("5");
+  });
+  await page.waitForURL(/\/quotes\/\w+/);
+  await expect(page.getByRole("article")).toBeVisible();
+  expect(await withoutHint(page), "quote").toEqual([]);
 });
 
 test("hints show on hover and keyboard focus, but not when a dialog closes", async ({ page }) => {

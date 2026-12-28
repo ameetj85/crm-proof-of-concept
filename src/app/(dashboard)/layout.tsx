@@ -11,8 +11,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   // Until an admin has two-factor sign-in, the account page is the only one that opens.
   const ready = user.role !== "admin" || user.twoFactor;
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[13rem_1fr]">
-      <aside className="flex flex-col gap-4 bg-gradient-sidebar p-3 text-white md:sticky md:top-0 md:h-screen">
+    <div className="min-h-screen md:grid md:grid-cols-[13rem_1fr] print:block">
+      <aside className="flex flex-col gap-4 bg-gradient-sidebar p-3 text-white md:sticky print:hidden md:top-0 md:h-screen">
         <p className="px-2.5 font-semibold">CRM</p>
         <Nav isAdmin={user.role === "admin"} />
         <div className="flex items-center justify-between gap-2 md:mt-auto md:flex-col md:items-start">
@@ -26,7 +26,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <div className="min-w-0">
-        <div className="flex items-center gap-2 px-4 pt-4 md:px-8">
+        <div className="flex items-center gap-2 px-4 pt-4 md:px-8 print:hidden">
           {ready && <FindAnything />}
           {/* On phones the navigation comes first, so pin these to the top corner instead. */}
           <div className="absolute top-2 right-3 flex gap-2 md:static md:ml-auto">

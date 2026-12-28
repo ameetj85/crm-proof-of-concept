@@ -26,6 +26,12 @@ const ENTITIES = [
   "routing",
   "apikey",
   "backup",
+  "target",
+  "product",
+  "quote",
+  "attachment",
+  "privacy",
+  "google",
 ];
 
 export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {

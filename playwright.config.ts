@@ -16,6 +16,7 @@ export default defineConfig({
     { name: "restore", testMatch: "restore.spec.ts", dependencies: ["e2e"] },
   ],
   webServer: [
+    { command: "tsx tests/google-server.ts", url: "http://127.0.0.1:3225", reuseExistingServer: false },
     { command: "tsx tests/mail-server.ts", url: "http://127.0.0.1:3125", reuseExistingServer: false },
     {
       command: `tsx tests/reset-db.ts && next build && next start -p ${PORT}`,
@@ -28,6 +29,11 @@ export default defineConfig({
         BETTER_AUTH_URL: baseURL,
         E2E: "1",
         BACKUP_DIR: "./tests/.backups",
+        COMPANY_NAME: "Example Seller Ltd",
+        COMPANY_ADDRESS: "1 Test Street\\nTestville",
+        GOOGLE_CLIENT_ID: "test-client",
+        GOOGLE_CLIENT_SECRET: "test-secret",
+        GOOGLE_TEST_URL: "http://127.0.0.1:3225",
         // Override .env so tests can never send real email. lib/email.ts also refuses to.
         SMTP_HOST: "127.0.0.1",
         SMTP_PORT: "3025",

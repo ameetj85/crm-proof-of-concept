@@ -11,6 +11,7 @@ import { FIELD_ENTITIES, FIELD_TYPES } from "@/types/crm";
 
 export const metadata: Metadata = { title: "Custom fields" };
 
+const TITLES = { contact: "Contacts", company: "Companies", deal: "Deals", lead: "Leads" };
 const options = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
 
 export default async function FieldsPage() {
@@ -24,7 +25,7 @@ export default async function FieldsPage() {
       <PageHeader title="Custom fields">
         <FormDialog
           title="New field"
-          hint="Add your own field to contacts or companies"
+          hint="Add your own field to contacts, companies, deals or leads"
           description="Drop-down (select) fields also become filters on the list page."
           submitLabel="Create field"
           action={createCustomField}
@@ -40,7 +41,7 @@ export default async function FieldsPage() {
         {FIELD_ENTITIES.map((entity) => {
           const rows = fields.filter((f) => f.entity === entity);
           return (
-            <Section key={entity} title={entity === "contact" ? "Contacts" : "Companies"}>
+            <Section key={entity} title={TITLES[entity]}>
               {rows.length === 0 && <Empty>No custom fields.</Empty>}
               <ul className="grid gap-2 text-sm">
                 {rows.map((f) => (

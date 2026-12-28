@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
+import { setTarget } from "@/actions/targets";
+import { Field, FormDialog, SelectField } from "@/components/crm/form";
 import { Empty, PageHeader, Section, StatTiles } from "@/components/crm/page-parts";
 import { Hint, HintedLabel } from "@/components/crm/hint";
 import { Button } from "@/components/ui/button";
@@ -8,7 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { can, ownedBy, requireUser } from "@/lib/access";
 import { formatMoney } from "@/lib/format";
 import { listParams, ownerOptions } from "@/lib/queries";
-import { pipelineReport, repReport } from "@/lib/reports";
+import {
+  forecastReport,
+  lostReport,
+  monthFromNow,
+  pipelineReport,
+  repReport,
+  sourceReport,
+} from "@/lib/reports";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -35,11 +44,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const team = await can(user, { report: ["team"] });
   // ownedBy comes last, so a rep can't widen their scope through the URL.
   const scope = { ...(get("owner") ? { ownerId: get("owner") } : {}), ...ownedBy(user) };
-  const [owners, pipeline, reps] = await Promise.all([
+  const [owners, pipeline, reps, forecast, sources, lost, canSetTargets] = await Promise.all([
     ownerOptions(user),
     pipelineReport(scope, since),
     repReport(scope, since),
+    forecastReport(scope),
+    sourceReport(scope, since),
+    lostReport(scope, since),
+    can(user, { target: ["manage"] }),
   ]);
+  const mostLost = Math.max(1, ...lost.map((l) => l.count));
 
   const tiles = [
     {
@@ -93,7 +107,169 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </Form>
       </PageHeader>
       <StatTiles tiles={tiles} />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
+        <Section
+          title="Forecast by month"
+          action={
+            canSetTargets &&
+            owners && (
+              <FormDialog
+                title="Set a sales target"
+                hint="Set how much someone should win each month"
+                description="Applies to each of the months. Enter 0 to remove a target."
+                action={setTarget}
+                trigger={
+                  <Button size="sm" variant="outline">
+                    Set target
+                  </Button>
+                }
+              >
+                <SelectField
+                  name="userId"
+                  label="Person"
+                  options={owners}
+                  defaultValue={get("owner") || user.id}
+                />
+                <Field name="amount" label="Target per month (USD)" type="number" min={0} step={1} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field name="month" label="First month" type="month" defaultValue={monthFromNow(0)} />
+                  <Field
+                    name="months"
+                    label="Number of months"
+                    type="number"
+                    min={1}
+                    max={12}
+                    defaultValue={1}
+                  />
+                </div>
+              </FormDialog>
+            )
+          }
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Expected close</TableHead>
+                <TableHead className="text-right">Open deals</TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel
+                    label="Weighted"
+                    hint="Open deals, each multiplied by its stage's win probability"
+                  />
+                </TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel label="Won" hint="Deals already won in that month" />
+                </TableHead>
+                <TableHead className="text-right">Target</TableHead>
+                <TableHead className="w-1/5">
+                  <span className="sr-only">Progress bar</span>
+                </TableHead>
+                <TableHead className="text-right">
+                  <HintedLabel label="On course for" hint="Won plus weighted, as a share of the target" />
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {forecast.map((f) => {
+                const course = f.target ? (f.won + f.weighted) / f.target : null;
+                return (
+                  <TableRow key={f.key}>
+                    <TableCell>{f.label}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(f.open)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(f.weighted)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(f.won)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {f.target ? formatMoney(f.target) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <div
+                        aria-hidden
+                        className="h-4 rounded-r bg-gradient-brand"
+                        style={{ width: `${Math.min(1, course ?? 0) * 100}%` }}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{percent(course)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <p className="mt-3 text-xs text-muted-foreground">
+            The period above doesn&apos;t change this table.
+          </p>
+        </Section>
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <Section title="Lead sources">
+            {sources.length === 0 && <Empty>No leads arrived in this period.</Empty>}
+            {sources.length > 0 && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Source</TableHead>
+                    <TableHead className="text-right">
+                      <HintedLabel label="Leads" hint="Leads that arrived in this period" />
+                    </TableHead>
+                    <TableHead className="text-right">
+                      <HintedLabel label="Converted" hint="Of those, how many became a deal" />
+                    </TableHead>
+                    <TableHead className="text-right">
+                      <HintedLabel label="Won" hint="Of those, how many of the deals were won so far" />
+                    </TableHead>
+                    <TableHead className="text-right">
+                      <HintedLabel label="Won rate" hint="Won deals as a share of the leads" />
+                    </TableHead>
+                    <TableHead className="text-right">Revenue</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sources.map((s) => (
+                    <TableRow key={s.source}>
+                      <TableCell>{s.source}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.leads}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.converted}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.won}</TableCell>
+                      <TableCell className="text-right tabular-nums">{percent(s.won / s.leads)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatMoney(s.revenue)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Section>
+          <Section title="Why deals were lost">
+            {lost.length === 0 && <Empty>No deals were lost in this period.</Empty>}
+            {lost.length > 0 && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reason</TableHead>
+                    <TableHead className="w-1/3">
+                      <span className="sr-only">Share of the most common reason</span>
+                    </TableHead>
+                    <TableHead className="text-right">Deals</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lost.map((l) => (
+                    <TableRow key={l.reason}>
+                      <TableCell>{l.reason}</TableCell>
+                      <TableCell>
+                        <div
+                          aria-hidden
+                          className="h-4 rounded-r bg-gradient-brand"
+                          style={{ width: `${(l.count / mostLost) * 100}%` }}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{l.count}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatMoney(l.value)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Section>
+        </div>
         <Section title="Conversion by stage">
           <Table>
             <TableHeader>

@@ -9,6 +9,8 @@ import {
   Handshake,
   LayoutDashboard,
   Inbox,
+  Package,
+  ShieldCheck,
   ListTodo,
   LogOut,
   Magnet,
@@ -68,6 +70,12 @@ const MAIN = [
     hint: "Follow-ups and to-dos, with due dates",
   },
   {
+    href: "/products",
+    label: "Products",
+    icon: Package,
+    hint: "What you sell and the prices, for writing quotes",
+  },
+  {
     href: "/reports",
     label: "Reports",
     icon: BarChart3,
@@ -91,13 +99,19 @@ const ADMIN = [
     href: "/admin/fields",
     label: "Custom fields",
     icon: TextCursorInput,
-    hint: "Add your own fields to contacts and companies",
+    hint: "Add your own fields to contacts, companies, deals and leads",
   },
   {
     href: "/admin/leads",
     label: "Lead capture",
     icon: Inbox,
     hint: "Web form, routing rules and API keys for incoming leads",
+  },
+  {
+    href: "/admin/privacy",
+    label: "Privacy",
+    icon: ShieldCheck,
+    hint: "Export or erase everything held about one person",
   },
   {
     href: "/admin/audit",

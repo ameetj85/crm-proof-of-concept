@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { stalledWhere } from "@/lib/stalled";
 import { isRep, ownedBy, readableCompany, type CurrentUser } from "@/lib/access";
 
 /**
@@ -56,12 +57,14 @@ export function companyWhere(user: CurrentUser, get: Get, params: Record<string,
   } satisfies Prisma.CompanyWhereInput;
 }
 
-export function dealWhere(user: CurrentUser, get: Get) {
+export function dealWhere(user: CurrentUser, get: Get, params: Record<string, string>) {
   return {
     AND: [
       get("q") ? { title: { contains: get("q") } } : {},
       get("owner") ? { ownerId: get("owner") } : {},
       get("stage") ? { stageId: get("stage") } : {},
+      get("stalled") ? stalledWhere() : {},
+      ...custom(params),
       archivedAt(get),
       ownedBy(user),
     ],
@@ -81,7 +84,7 @@ export function taskWhere(user: CurrentUser, get: Get) {
   } satisfies Prisma.TaskWhereInput;
 }
 
-export function leadWhere(user: CurrentUser, get: Get) {
+export function leadWhere(user: CurrentUser, get: Get, params: Record<string, string>) {
   return {
     AND: [
       ...words(get("q")).map((w) => ({
@@ -96,6 +99,7 @@ export function leadWhere(user: CurrentUser, get: Get) {
       // Converted leads live on as contacts and deals, so they're hidden unless asked for.
       get("status") ? { status: get("status") } : { status: { not: "converted" } },
       get("source") ? { source: get("source") } : {},
+      ...custom(params),
       get("owner") ? { ownerId: get("owner") } : {},
       archivedAt(get),
       ownedBy(user),

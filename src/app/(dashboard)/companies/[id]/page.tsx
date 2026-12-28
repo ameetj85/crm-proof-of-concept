@@ -14,6 +14,8 @@ import { archiveHint, formatMoney, fullName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { ownerOptions } from "@/lib/queries";
 
+import { Attachments } from "@/components/crm/attachments";
+
 export const metadata: Metadata = { title: "Company" };
 
 export default async function CompanyPage({ params }: PageProps<"/companies/[id]">) {
@@ -116,6 +118,7 @@ export default async function CompanyPage({ params }: PageProps<"/companies/[id]
               ))}
             </ul>
           </Section>
+          {full && <Attachments user={user} target={{ companyId: id }} />}
           <Section title={full && !isRep(user) ? "Deals" : "My deals"}>
             {company.deals.length === 0 && <Empty>No deals.</Empty>}
             <ul className="grid gap-2 text-sm">

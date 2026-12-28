@@ -44,7 +44,7 @@ async function routeLead(tx: Tx, lead: { territory: string | null; source: strin
 }
 
 /** Inbound lead. A repeat submission counts as engagement on the open lead, not a new one. */
-export function captureLead({ message, ...input }: CaptureInput, source: string) {
+export function captureLead({ message, consent, ...input }: CaptureInput, source: string) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.lead.findFirst({
       where: { email: input.email, archivedAt: null, convertedAt: null },
@@ -55,6 +55,12 @@ export function captureLead({ message, ...input }: CaptureInput, source: string)
     await tx.leadEvent.create({
       data: { leadId: lead.id, type: "form_submission", detail: message },
     });
+    if (consent) {
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: { consent: "given", consentAt: new Date(), consentNote: `Ticked the box on: ${data.source}` },
+      });
+    }
     await refreshScore(tx, lead.id);
     if (!existing) {
       await notify(tx, lead.ownerId, {

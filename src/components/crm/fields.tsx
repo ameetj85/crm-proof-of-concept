@@ -1,3 +1,4 @@
+import { DealStageField } from "@/components/crm/deal-stage-field";
 import { CheckboxField, Field, SelectField, TextareaField, type Option } from "@/components/crm/form";
 import type {
   Company,
@@ -13,10 +14,8 @@ import { inputName, optionList, toCustomValues } from "@/lib/custom-fields";
 import { toDateInput } from "@/lib/format";
 import { LEAD_STATUSES, PLAYBOOK_KINDS, STAGE_TYPES, TASK_PRIORITIES } from "@/types/crm";
 
-type Tagged = {
-  tags: { name: string }[];
-  customValues: { fieldId: string; value: string }[];
-};
+type Custom = { customValues: { fieldId: string; value: string }[] };
+type Tagged = Custom & { tags: { name: string }[] };
 const tagText = (row?: Tagged) => row?.tags.map((t) => t.name).join(", ");
 const same = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
 
@@ -27,7 +26,7 @@ function OwnerField({ owners, ownerId }: { owners: Option[] | null; ownerId: str
 
 const INPUT_TYPES: Record<string, string> = { number: "number", date: "date" };
 
-function CustomFields({ fields, row }: { fields: CustomField[]; row?: Tagged }) {
+function CustomFields({ fields, row }: { fields: CustomField[]; row?: Custom }) {
   const values = toCustomValues(row?.customValues ?? []);
   if (!fields.length) return null;
   return (
@@ -129,6 +128,7 @@ export function ContactFields({
 
 export function DealFields({
   deal,
+  fields,
   stages,
   companies,
   contacts,
@@ -137,8 +137,9 @@ export function DealFields({
   owners,
   userId,
 }: {
-  deal?: Deal;
-  stages: Option[];
+  deal?: Deal & Custom;
+  fields: CustomField[];
+  stages: (Option & { type: string })[];
   companies: Option[];
   contacts: Option[];
   companyId?: string;
@@ -164,11 +165,11 @@ export function DealFields({
           type="date"
           defaultValue={toDateInput(deal?.closeDate)}
         />
-        <SelectField
-          name="stageId"
-          label="Stage"
-          options={stages}
-          defaultValue={deal?.stageId ?? stages[0]?.value}
+        <DealStageField
+          stages={stages}
+          stageId={deal?.stageId ?? stages[0]?.value}
+          reason={deal?.lostReason}
+          note={deal?.lostNote}
         />
         <SelectField
           name="contactId"
@@ -186,6 +187,7 @@ export function DealFields({
         />
         <OwnerField owners={owners} ownerId={deal?.ownerId ?? userId} />
       </div>
+      <CustomFields fields={fields} row={deal} />
     </>
   );
 }
@@ -247,39 +249,44 @@ export function StageFields({ stage }: { stage?: PipelineStage }) {
 
 export function LeadFields({
   lead,
+  fields,
   owners,
   userId,
 }: {
-  lead?: Lead;
+  lead?: Lead & Custom;
+  fields: CustomField[];
   owners: Option[] | null;
   userId: string;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field name="firstName" label="First name" defaultValue={lead?.firstName} />
-      <Field name="lastName" label="Last name" defaultValue={lead?.lastName} />
-      <Field name="email" label="Email" type="email" defaultValue={lead?.email ?? ""} />
-      <Field name="phone" label="Phone" type="tel" defaultValue={lead?.phone ?? ""} />
-      <Field name="companyName" label="Company" defaultValue={lead?.companyName ?? ""} />
-      <Field name="jobTitle" label="Job title" defaultValue={lead?.jobTitle ?? ""} />
-      <Field
-        name="companySize"
-        label="Company size"
-        type="number"
-        min={1}
-        hint="Number of employees"
-        defaultValue={lead?.companySize ?? ""}
-      />
-      <Field name="territory" label="Territory" defaultValue={lead?.territory ?? ""} />
-      <Field name="source" label="Source" defaultValue={lead?.source ?? "manual"} />
-      <SelectField
-        name="status"
-        label="Status"
-        options={same(LEAD_STATUSES)}
-        defaultValue={lead?.status ?? "new"}
-      />
-      <OwnerField owners={owners} ownerId={lead?.ownerId ?? userId} />
-    </div>
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field name="firstName" label="First name" defaultValue={lead?.firstName} />
+        <Field name="lastName" label="Last name" defaultValue={lead?.lastName} />
+        <Field name="email" label="Email" type="email" defaultValue={lead?.email ?? ""} />
+        <Field name="phone" label="Phone" type="tel" defaultValue={lead?.phone ?? ""} />
+        <Field name="companyName" label="Company" defaultValue={lead?.companyName ?? ""} />
+        <Field name="jobTitle" label="Job title" defaultValue={lead?.jobTitle ?? ""} />
+        <Field
+          name="companySize"
+          label="Company size"
+          type="number"
+          min={1}
+          hint="Number of employees"
+          defaultValue={lead?.companySize ?? ""}
+        />
+        <Field name="territory" label="Territory" defaultValue={lead?.territory ?? ""} />
+        <Field name="source" label="Source" defaultValue={lead?.source ?? "manual"} />
+        <SelectField
+          name="status"
+          label="Status"
+          options={same(LEAD_STATUSES)}
+          defaultValue={lead?.status ?? "new"}
+        />
+        <OwnerField owners={owners} ownerId={lead?.ownerId ?? userId} />
+      </div>
+      <CustomFields fields={fields} row={lead} />
+    </>
   );
 }
 

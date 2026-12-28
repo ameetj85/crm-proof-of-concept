@@ -13,6 +13,11 @@ export const statement = {
   lead: [...crud, "reassign"],
   onboarding: ["read", "update", "reassign", "delete"],
   report: ["team"],
+  target: ["manage"],
+  product: ["manage"],
+  quote: crud,
+  attachment: crud,
+  privacy: ["export", "erase"],
   customField: ["manage"],
   leadCapture: ["manage"],
   pipeline: ["manage"],
@@ -31,6 +36,10 @@ const teamRecords = {
   lead: [...crud, "reassign"],
   onboarding: ["read", "update", "reassign", "delete"],
   report: ["team"],
+  target: ["manage"],
+  product: ["manage"],
+  quote: [...crud],
+  attachment: [...crud],
 } as const;
 
 /** Reps archive; only managers and admins delete. */
@@ -40,6 +49,7 @@ export const roles = {
   admin: ac.newRole({
     ...adminAc.statements,
     ...teamRecords,
+    privacy: ["export", "erase"],
     customField: ["manage"],
     leadCapture: ["manage"],
     pipeline: ["manage"],
@@ -56,6 +66,8 @@ export const roles = {
     task: [...repVerbs],
     lead: [...repVerbs],
     onboarding: ["read", "update"],
+    quote: [...repVerbs],
+    attachment: [...repVerbs],
   }),
 };
 

@@ -39,6 +39,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
       "Job title",
       "Company",
       "Tags",
+      "Consent",
       "Owner",
       ...custom.labels,
     ];
@@ -56,6 +57,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
       c.role,
       c.company?.name,
       tagList(c.tags),
+      c.consent,
       c.owner.name,
       ...custom.values(c.customValues),
     ]);
@@ -78,15 +80,37 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
         : [tagList(c.tags), c.owner.name, ...custom.values(c.customValues)]),
     ]);
   } else if (entity === "deals") {
-    columns = ["Title", "Value", "Stage", "Expected close", "Closed", "Company", "Owner"];
+    const custom = await fieldsFor("deal");
+    columns = [
+      "Title",
+      "Value",
+      "Stage",
+      "Expected close",
+      "Closed",
+      "Lost because",
+      "Company",
+      "Owner",
+      ...custom.labels,
+    ];
     rows = (
       await prisma.deal.findMany({
-        where: dealWhere(user, get),
+        where: dealWhere(user, get, query),
         orderBy: dealOrder(get("sort")),
-        include: { stage: true, company: true, owner },
+        include: { stage: true, company: true, owner, customValues: true },
       })
-    ).map((d) => [d.title, d.value, d.stage.name, d.closeDate, d.closedAt, d.company?.name, d.owner.name]);
+    ).map((d) => [
+      d.title,
+      d.value,
+      d.stage.name,
+      d.closeDate,
+      d.closedAt,
+      d.lostReason,
+      d.company?.name,
+      d.owner.name,
+      ...custom.values(d.customValues),
+    ]);
   } else if (entity === "leads") {
+    const custom = await fieldsFor("lead");
     columns = [
       "First name",
       "Last name",
@@ -99,13 +123,15 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
       "Source",
       "Status",
       "Score",
+      "Consent",
       "Owner",
+      ...custom.labels,
     ];
     rows = (
       await prisma.lead.findMany({
-        where: leadWhere(user, get),
+        where: leadWhere(user, get, query),
         orderBy: leadOrder(get("sort")),
-        include: { owner },
+        include: { owner, customValues: true },
       })
     ).map((l) => [
       l.firstName,
@@ -119,7 +145,9 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
       l.source,
       l.status,
       l.score,
+      l.consent,
       l.owner.name,
+      ...custom.values(l.customValues),
     ]);
   } else {
     return new Response("Not found", { status: 404 });

@@ -23,7 +23,7 @@ test("admin changes a role, bans and unbans, and it's all audited", async ({ pag
   await expect(other.getByRole("alert").filter({ hasText: /banned/i })).toBeVisible();
 
   await page.getByRole("button", { name: `Unban ${email}` }).click();
-  await expect(page.getByRole("button", { name: `Ban ${email}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Ban ${email}`, exact: true })).toBeVisible();
 
   await page.goto(`/admin/audit?q=${encodeURIComponent(email)}`);
   for (const action of ["user.set-role", "user.ban-user", "user.unban-user"]) {

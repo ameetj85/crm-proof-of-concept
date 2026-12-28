@@ -79,9 +79,11 @@ export async function contactOptions(user: CurrentUser, currentId?: string | nul
   );
 }
 
-export async function stageOptions(): Promise<Option[]> {
+export type StageOption = Option & { type: string };
+
+export async function stageOptions(): Promise<StageOption[]> {
   const stages = await prisma.pipelineStage.findMany({ orderBy: { position: "asc" } });
-  return stages.map((s) => ({ value: s.id, label: s.name }));
+  return stages.map((s) => ({ value: s.id, label: s.name, type: s.type }));
 }
 
 /** One filter per drop-down custom field. */

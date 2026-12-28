@@ -2,12 +2,23 @@ import { z } from "zod";
 
 export const ACTIVITY_TYPES = ["note", "call", "email", "meeting"] as const;
 export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
+export const LOST_REASONS = [
+  "Price",
+  "Chose a competitor",
+  "No budget",
+  "Bad timing",
+  "No response",
+  "Missing feature",
+  "Other",
+] as const;
+export const CONSENT = ["unknown", "given", "withdrawn"] as const;
+export const QUOTE_STATUSES = ["draft", "sent", "accepted", "declined"] as const;
 export const STAGE_TYPES = ["open", "won", "lost"] as const;
 
 export const LEAD_STATUSES = ["new", "working", "qualified", "unqualified"] as const;
 export const LEAD_EVENTS = ["form_submission", "email_open", "email_click"] as const;
 export const ROUTING_FIELDS = ["territory", "source"] as const;
-export const FIELD_ENTITIES = ["contact", "company"] as const;
+export const FIELD_ENTITIES = ["contact", "company", "deal", "lead"] as const;
 export const FIELD_TYPES = ["text", "number", "date", "select"] as const;
 export const PLAYBOOK_KINDS = ["checklist", "template"] as const;
 export const ONBOARDING_PHASES = ["kickoff", "implementation", "live"] as const;
@@ -78,7 +89,17 @@ export const contactSchema = z.object({
   ownerId: optional(),
 });
 
+/** Which reason is needed, and when, is decided by lostFields() in actions/deals.ts. */
+export const lostSchema = z.object({
+  lostReason: z
+    .enum(["", ...LOST_REASONS], "Choose a reason")
+    .optional()
+    .transform((v) => v || null),
+  lostNote: optional(500),
+});
+
 export const dealSchema = z.object({
+  ...lostSchema.shape,
   title: required("Title"),
   value: z.coerce
     .number("Enter a number")
@@ -157,6 +178,11 @@ export const captureSchema = leadBase.extend({
     .transform((v) => v.toLowerCase()),
   message: optional(2000),
   source: optional(100),
+  // "on" from the form's checkbox, true from the webhook
+  consent: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === "on" || v === "true"),
 });
 export type CaptureInput = z.output<typeof captureSchema>;
 
@@ -228,6 +254,55 @@ export const routingRuleSchema = z.object({
   field: z.enum(ROUTING_FIELDS),
   value: required("Value").transform((v) => v.toLowerCase()),
   ownerId: required("Owner"),
+});
+
+export const consentSchema = z.object({ consent: z.enum(CONSENT), consentNote: optional(500) });
+
+const price = z
+  .string()
+  .trim()
+  .regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter a price such as 49.99")
+  .transform((v) => Math.round(Number(v) * 100));
+
+export const productSchema = z
+  .object({ name: required("Name"), sku: optional(50), description: optional(1000), price })
+  .transform(({ price, ...rest }) => ({ ...rest, priceCents: price }));
+
+export const quoteSchema = z.object({ validUntil: optionalDate, notes: optional(2000) });
+
+export const quoteLinesSchema = z
+  .array(
+    z
+      .object({
+        productId: z.string().nullable(),
+        description: required("A description"),
+        quantity: z.coerce
+          .number("Enter a quantity")
+          .int("Use whole numbers")
+          .min(1, "The quantity must be at least 1")
+          .max(100_000, "The quantity is too large"),
+        price,
+        discount: z.coerce
+          .number("Enter a discount")
+          .int("Use a whole percentage")
+          .min(0, "The discount can't be negative")
+          .max(100, "The discount can't be over 100%"),
+      })
+      .transform(({ price, ...rest }) => ({ ...rest, priceCents: price })),
+    "Add at least one line",
+  )
+  .min(1, "Add at least one line")
+  .max(100, "Use at most 100 lines");
+
+export const targetSchema = z.object({
+  userId: required("Person"),
+  month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/, "Use the form 2027-01"),
+  months: z.coerce.number("Enter a number").int().min(1, "At least 1").max(12, "At most 12"),
+  amount: z.coerce
+    .number("Enter a number")
+    .int("Use whole dollars")
+    .min(0, "Can't be negative")
+    .max(2_000_000_000, "Too large"),
 });
 
 export const milestoneSchema = z.object({ title: required("Title"), dueDate: optionalDate });

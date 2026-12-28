@@ -40,6 +40,8 @@ model User {
   taskEmailSentOn String? // YYYY-MM-DD, server time
   notifications   Notification[]
   savedFilters    SavedFilter[]
+  targets         SalesTarget[]
+  google          GoogleAccount?
 }
 
 model Notification {
@@ -52,6 +54,100 @@ model Notification {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+model SalesTarget {
+  id     String @id @default(cuid())
+  month  String // YYYY-MM
+  amount Int // whole US dollars
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month])
+}
+
+/// A person's connection to Gmail and Google Calendar.
+model GoogleAccount {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email        String
+  refreshToken String // encrypted
+  syncedAt     DateTime?
+  problem      String? // why the last sync failed
+  createdAt    DateTime  @default(now())
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  sku         String?
+  description String?
+  priceCents  Int
+  archivedAt  DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  lines       QuoteLine[]
+}
+
+model Quote {
+  id         String      @id @default(cuid())
+  number     Int         @unique
+  status     String      @default("draft") // draft | sent | accepted | declined
+  validUntil DateTime? // UTC midnight
+  notes      String?
+  archivedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  createdBy  String
+  dealId     String
+  deal       Deal        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  lines      QuoteLine[]
+
+  @@index([dealId])
+}
+
+/// Copies the product's name and price, so later price changes don't alter old quotes.
+model QuoteLine {
+  id          String   @id @default(cuid())
+  position    Int
+  description String
+  quantity    Int
+  priceCents  Int
+  discount    Int      @default(0) // percent
+  quoteId     String
+  quote       Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId])
+  @@index([productId])
+}
+
+model Attachment {
+  id         String          @id @default(cuid())
+  name       String
+  size       Int
+  uploadedBy String
+  archivedAt DateTime?
+  createdAt  DateTime        @default(now())
+  contactId  String?
+  contact    Contact?        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  companyId  String?
+  company    Company?        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dealId     String?
+  deal       Deal?           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  data       AttachmentData?
+
+  @@index([contactId])
+  @@index([companyId])
+  @@index([dealId])
+}
+
+/// Apart from Attachment, so listing files never loads them. In the database so that backups include them.
+model AttachmentData {
+  attachmentId String     @id
+  attachment   Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  bytes        Bytes
 }
 
 model SavedFilter {
@@ -138,6 +234,7 @@ model Company {
   tags         Tag[]
   leads        Lead[]
   customValues CustomFieldValue[]
+  attachments  Attachment[]
 
   @@index([ownerId])
 }
@@ -164,6 +261,10 @@ model Contact {
   tags         Tag[]
   leads        Lead[]
   customValues CustomFieldValue[]
+  attachments  Attachment[]
+  consent      String             @default("unknown") // unknown | given | withdrawn
+  consentAt    DateTime?
+  consentNote  String? // how it was given or withdrawn
 
   @@index([ownerId])
   @@index([companyId])
@@ -190,28 +291,33 @@ model PipelineStage {
 }
 
 model Deal {
-  id           String           @id @default(cuid())
+  id           String             @id @default(cuid())
   title        String
   value        Int // whole US dollars
   closeDate    DateTime? // expected close, UTC midnight
   closedAt     DateTime? // set when the deal enters a won/lost stage
+  lostReason   String? // only while in a lost stage
+  lostNote     String?
   archivedAt   DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
   stageId      String
-  stage        PipelineStage    @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  stage        PipelineStage      @relation(fields: [stageId], references: [id], onDelete: Restrict)
   contactId    String?
-  contact      Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contact      Contact?           @relation(fields: [contactId], references: [id], onDelete: SetNull)
   companyId    String?
-  company      Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  company      Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
   ownerId      String
-  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   activities   Activity[]
   tasks        Task[]
   stageEvents  DealStageEvent[]
   playbookDone PlaybookDone[]
   onboarding   Onboarding?
   lead         Lead?
+  customValues CustomFieldValue[]
+  quotes       Quote[]
+  attachments  Attachment[]
 
   @@index([ownerId])
   @@index([stageId])
@@ -225,6 +331,7 @@ model Activity {
   notes      String
   occurredAt DateTime
   editedAt   DateTime?
+  externalId String? // set on entries synced from Google
   archivedAt DateTime?
   createdAt  DateTime  @default(now())
   contactId  String?
@@ -236,6 +343,7 @@ model Activity {
   ownerId    String
   owner      User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
 
+  @@index([externalId])
   @@index([contactId, occurredAt])
   @@index([dealId, occurredAt])
   @@index([leadId, occurredAt])
@@ -306,33 +414,37 @@ model Invitation {
 }
 
 model Lead {
-  id          String      @id @default(cuid())
-  firstName   String
-  lastName    String
-  email       String?
-  phone       String?
-  companyName String?
-  jobTitle    String?
-  companySize Int?
-  territory   String?
-  source      String
-  message     String?
-  status      String      @default("new") // new | working | qualified | unqualified | converted
-  score       Int         @default(0) // maintained by refreshScore() in lib/leads.ts
-  archivedAt  DateTime?
-  convertedAt DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  ownerId     String
-  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  companyId   String?
-  company     Company?    @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  contactId   String?
-  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  dealId      String?     @unique
-  deal        Deal?       @relation(fields: [dealId], references: [id], onDelete: SetNull)
-  events      LeadEvent[]
-  activities  Activity[]
+  id           String             @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  companyName  String?
+  jobTitle     String?
+  companySize  Int?
+  territory    String?
+  source       String
+  message      String?
+  status       String             @default("new") // new | working | qualified | unqualified | converted
+  score        Int                @default(0) // maintained by refreshScore() in lib/leads.ts
+  archivedAt   DateTime?
+  convertedAt  DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  ownerId      String
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  companyId    String?
+  company      Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId    String?
+  contact      Contact?           @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId       String?            @unique
+  deal         Deal?              @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  events       LeadEvent[]
+  activities   Activity[]
+  customValues CustomFieldValue[]
+  consent      String             @default("unknown") // unknown | given | withdrawn
+  consentAt    DateTime?
+  consentNote  String? // how it was given or withdrawn
 
   @@index([ownerId, score])
   @@index([email])
@@ -371,7 +483,7 @@ model ApiKey {
 
 model CustomField {
   id       String             @id @default(cuid())
-  entity   String // contact | company
+  entity   String // contact | company | deal | lead
   label    String
   type     String // text | number | date | select
   options  String             @default("") // comma-separated, for select
@@ -391,10 +503,19 @@ model CustomFieldValue {
   companyId String?
   company   Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  dealId String?
+  deal   Deal?   @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
   @@unique([fieldId, contactId])
   @@unique([fieldId, companyId])
+  @@unique([fieldId, dealId])
+  @@unique([fieldId, leadId])
   @@index([contactId])
   @@index([companyId])
+  @@index([dealId])
+  @@index([leadId])
 }
 
 // One row each time a deal enters a stage. Reports are built from these.

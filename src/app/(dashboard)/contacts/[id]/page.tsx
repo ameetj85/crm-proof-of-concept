@@ -8,6 +8,9 @@ import { ContactFields, DealFields } from "@/components/crm/fields";
 import { FormDialog } from "@/components/crm/form";
 import { Details, Empty, PageHeader, Section, Tags } from "@/components/crm/page-parts";
 import { NewTaskButton, TaskList } from "@/components/crm/task-list";
+import { Attachments } from "@/components/crm/attachments";
+import { ConsentSection, NoContactBadge } from "@/components/crm/consent";
+import { Hint } from "@/components/crm/hint";
 import { Timeline } from "@/components/crm/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,13 +40,15 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
     },
   });
   if (!contact) notFound();
-  const [canDelete, fields, owners, companies, contacts, stages] = await Promise.all([
+  const [canDelete, fields, owners, companies, contacts, stages, dealFields, canErase] = await Promise.all([
     can(user, { contact: ["delete"] }),
     customFields("contact"),
     ownerOptions(user),
     companyOptions(user, contact.companyId),
     contactOptions(user, id),
     stageOptions(),
+    customFields("deal"),
+    can(user, { privacy: ["erase"] }),
   ]);
   const custom = toCustomValues(contact.customValues);
   const mergedInto =
@@ -54,7 +59,12 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
     <>
       <PageHeader
         title={fullName(contact)}
-        badge={contact.archivedAt && <Badge variant="secondary">Archived</Badge>}
+        badge={
+          <>
+            <NoContactBadge row={contact} />
+            {contact.archivedAt && <Badge variant="secondary">Archived</Badge>}
+          </>
+        }
       >
         <FormDialog
           title="Edit contact"
@@ -77,12 +87,19 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
         >
           {contact.archivedAt ? "Restore" : "Archive"}
         </ActionButton>
+        {canErase && (
+          <Hint hint="Export or erase everything held about this person">
+            <Button variant="outline" asChild>
+              <Link href={`/admin/privacy?contact=${id}`}>Privacy</Link>
+            </Button>
+          </Hint>
+        )}
         {canDelete && (
           <ConfirmButton
             variant="destructive"
             hint="Delete this contact for good"
             title={`Delete ${fullName(contact)}?`}
-            description="Their timeline is deleted too, except entries also logged on a deal. Deals are kept. This can't be undone."
+            description="Their files and timeline are deleted too, except entries also logged on a deal. Deals are kept. This can't be undone."
             confirmLabel="Delete contact"
             action={deleteContact.bind(null, id)}
           >
@@ -135,6 +152,7 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
                 }
               >
                 <DealFields
+                  fields={dealFields}
                   stages={stages}
                   companies={companies}
                   contacts={contacts}
@@ -161,6 +179,8 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
           <Section title="Tasks" action={<NewTaskButton user={user} owners={owners} contactId={id} />}>
             <TaskList user={user} owners={owners} where={{ contactId: id }} />
           </Section>
+          <Attachments user={user} target={{ contactId: id }} />
+          <ConsentSection entity="contact" row={contact} />
         </div>
         <Timeline user={user} target={{ contactId: id }} />
       </div>

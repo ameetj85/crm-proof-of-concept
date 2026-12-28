@@ -4,5 +4,7 @@ export async function register() {
     scheduleBackups();
     const { scheduleReminders } = await import("./lib/reminders");
     scheduleReminders();
+    const { scheduleGoogleSync } = await import("./lib/google");
+    scheduleGoogleSync();
   }
 }

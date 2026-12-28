@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { submitLeadForm } from "@/actions/leads";
-import { ActionForm, Field, TextareaField } from "@/components/crm/form";
+import { ActionForm, CheckboxField, Field, TextareaField } from "@/components/crm/form";
 
 export const metadata: Metadata = { title: { absolute: "Contact us" } };
 
@@ -33,6 +33,10 @@ export default async function LeadFormPage({ searchParams }: PageProps<"/forms/l
             </div>
             <Field name="territory" label="Country or region" />
             <TextareaField name="message" label="How can we help?" />
+            <CheckboxField
+              name="consent"
+              label="You may also contact me about other products and offers (optional)"
+            />
             <div aria-hidden className="absolute -left-[9999px]">
               <input name="website" tabIndex={-1} autoComplete="off" />
             </div>

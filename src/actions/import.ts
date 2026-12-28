@@ -153,7 +153,7 @@ async function companyImporter(user: CurrentUser): Promise<Importer> {
 }
 
 async function leadImporter(user: CurrentUser, assigned: Assigned): Promise<Importer> {
-  const ownerOf = await ownerResolver(user);
+  const [fields, ownerOf] = await Promise.all([customFields("lead"), ownerResolver(user)]);
   return async (row) => {
     const data = leadSchema.omit({ ownerId: true }).parse({
       firstName: cell(row, "First name"),
@@ -166,6 +166,7 @@ async function leadImporter(user: CurrentUser, assigned: Assigned): Promise<Impo
       territory: cell(row, "Territory", "Region", "Country"),
       source: cell(row, "Source") || "import",
     });
+    const custom = parseCustom(fields, (f) => cell(row, f.label));
     const ownerId = ownerOf(row);
     if (data.email) {
       const open = { email: data.email, archivedAt: null, convertedAt: null };
@@ -173,6 +174,7 @@ async function leadImporter(user: CurrentUser, assigned: Assigned): Promise<Impo
     }
     await prisma.$transaction(async (tx) => {
       const lead = await tx.lead.create({ data: { ...data, ownerId } });
+      await saveCustom(tx, "lead", lead.id, custom);
       await refreshScore(tx, lead.id);
     });
     assigned.set(ownerId, (assigned.get(ownerId) ?? 0) + 1);

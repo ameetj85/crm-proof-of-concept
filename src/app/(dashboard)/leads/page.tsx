@@ -17,11 +17,12 @@ import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ownedBy, requireUser } from "@/lib/access";
+import { customFields } from "@/lib/custom-fields";
 import { leadWhere } from "@/lib/filters";
 import { fullName } from "@/lib/format";
 import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
-import { listParams, ownerOptions } from "@/lib/queries";
+import { customFilters, listParams, ownerOptions } from "@/lib/queries";
 import { PRIORITY_HINT } from "@/lib/scoring";
 import { LEAD_STATUSES } from "@/types/crm";
 import { DEFAULT_SORT, leadOrder } from "@/lib/sort";
@@ -30,7 +31,7 @@ export const metadata: Metadata = { title: "Leads" };
 
 export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const user = await requireUser();
-  const { get, page, skip, take } = await listParams(searchParams);
+  const { get, custom, page, skip, take } = await listParams(searchParams);
   const filters = {
     q: get("q"),
     status: get("status"),
@@ -38,9 +39,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     owner: get("owner"),
     archived: get("archived"),
     sort: get("sort"),
+    ...custom,
   };
-  const where = leadWhere(user, get);
-  const [leads, total, sources, owners] = await Promise.all([
+  const where = leadWhere(user, get, custom);
+  const [leads, total, sources, owners, fields, fieldFilters] = await Promise.all([
     prisma.lead.findMany({
       where,
       orderBy: leadOrder(get("sort")),
@@ -51,6 +53,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     prisma.lead.count({ where }),
     prisma.lead.groupBy({ by: ["source"], where: ownedBy(user), orderBy: { source: "asc" } }),
     ownerOptions(user),
+    customFields("lead"),
+    customFilters("lead"),
   ]);
 
   const sorting = { path: "/leads", params: filters, fallback: DEFAULT_SORT.leads };
@@ -67,7 +71,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           action={createLead}
           trigger={<Button>New lead</Button>}
         >
-          <LeadFields owners={owners} userId={user.id} />
+          <LeadFields fields={fields} owners={owners} userId={user.id} />
         </FormDialog>
       </PageHeader>
       <FilterBar
@@ -89,6 +93,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
             options: sources.map((s) => ({ value: s.source, label: s.source })),
           },
           ...(owners ? [{ name: "owner", label: "Owner", emptyLabel: "All owners", options: owners }] : []),
+          ...fieldFilters,
           ARCHIVED_FILTER,
         ]}
       />

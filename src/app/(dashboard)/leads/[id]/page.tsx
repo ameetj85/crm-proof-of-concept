@@ -9,11 +9,13 @@ import { LocalTime } from "@/components/crm/local-time";
 import { Details, Empty, PageHeader, Section } from "@/components/crm/page-parts";
 import { Hint } from "@/components/crm/hint";
 import { PriorityBadge } from "@/components/crm/priority-badge";
+import { ConsentSection, NoContactBadge } from "@/components/crm/consent";
 import { Timeline } from "@/components/crm/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { can, ownedBy, requireUser } from "@/lib/access";
 import { matching } from "@/lib/duplicates";
+import { customFields, toCustomValues } from "@/lib/custom-fields";
 import { archiveHint, fullName } from "@/lib/format";
 import { scoreInput } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
@@ -29,20 +31,25 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     where: { id, ...ownedBy(user) },
     include: {
       owner: { select: { name: true } },
+      customValues: true,
       events: { orderBy: { createdAt: "desc" }, take: 50 },
     },
   });
   if (!lead) notFound();
   const match = matching(lead);
-  const [canDelete, owners, companies, contacts, stages, score, existing] = await Promise.all([
-    can(user, { lead: ["delete"] }),
-    ownerOptions(user),
-    companyOptions(user),
-    contactOptions(user),
-    prisma.pipelineStage.findMany({ where: { type: "open" }, orderBy: { position: "asc" } }),
-    scoreInput(prisma, id),
-    match && prisma.contact.findFirst({ where: { AND: [match, ownedBy(user)] } }),
-  ]);
+  const [canDelete, owners, companies, contacts, stages, score, existing, fields, canErase] =
+    await Promise.all([
+      can(user, { lead: ["delete"] }),
+      ownerOptions(user),
+      companyOptions(user),
+      contactOptions(user),
+      prisma.pipelineStage.findMany({ where: { type: "open" }, orderBy: { position: "asc" } }),
+      scoreInput(prisma, id),
+      match && prisma.contact.findFirst({ where: { AND: [match, ownedBy(user)] } }),
+      customFields("lead"),
+      can(user, { privacy: ["erase"] }),
+    ]);
+  const custom = toCustomValues(lead.customValues);
   const sameCompany = companies.find((c) => c.label.toLowerCase() === lead.companyName?.toLowerCase());
   const converted = lead.convertedAt !== null;
 
@@ -54,6 +61,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <>
             <Badge variant="outline">{lead.status}</Badge>
             <PriorityBadge score={lead.score} />
+            <NoContactBadge row={lead} />
             {lead.archivedAt && <Badge variant="secondary">Archived</Badge>}
           </>
         }
@@ -114,7 +122,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             action={updateLead.bind(null, id)}
             trigger={<Button variant="outline">Edit</Button>}
           >
-            <LeadFields lead={lead} owners={owners} userId={user.id} />
+            <LeadFields lead={lead} fields={fields} owners={owners} userId={user.id} />
           </FormDialog>
         )}
         <ActionButton
@@ -124,6 +132,13 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         >
           {lead.archivedAt ? "Restore" : "Archive"}
         </ActionButton>
+        {canErase && (
+          <Hint hint="Export or erase everything held about this person">
+            <Button variant="outline" asChild>
+              <Link href={`/admin/privacy?lead=${id}`}>Privacy</Link>
+            </Button>
+          </Hint>
+        )}
         {canDelete && (
           <ConfirmButton
             variant="destructive"
@@ -150,11 +165,13 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 ["Territory", lead.territory],
                 ["Source", lead.source],
                 ["Message", lead.message],
+                ...fields.map((f): [string, React.ReactNode] => [f.label, custom.get(f.id)]),
                 ["Owner", lead.owner.name],
                 ["Received", <LocalTime key="t" value={lead.createdAt} />],
               ]}
             />
           </Section>
+          <ConsentSection entity="lead" row={lead} />
           <Section title="Score">
             {lead.score === 0 && <Empty>Nothing has earned points yet.</Empty>}
             <Details items={scoreBreakdown(score).map((r) => [r.label, `+${r.points}`])} />

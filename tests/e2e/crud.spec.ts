@@ -122,3 +122,28 @@ test("board: drag a deal and use the stage menu", async ({ page }) => {
     page.getByRole("region", { name: "Details" }).getByText("Closed", { exact: true }),
   ).toBeVisible();
 });
+
+test("board: long names stay inside their card", async ({ page }) => {
+  const company = unique("Extraordinarily Long Company Name International Holdings");
+  const title = `${unique("Long")} ${"unbroken".repeat(8)}`;
+  await createCompany(page, company);
+  await page.goto("/deals");
+  await page.getByRole("button", { name: "New deal" }).click();
+  await submitDialog(page, "Create deal", async (d) => {
+    await d.getByLabel("Title").fill(title);
+    await d.getByLabel("Value (USD)").fill("1250000");
+    await d.getByLabel("Company").selectOption({ label: company });
+  });
+  await page.waitForURL(/\/deals\/\w+/);
+  await page.goto(`/deals?q=${encodeURIComponent(title)}`);
+  const card = page.getByRole("article", { name: title });
+  await expect(card).toBeVisible();
+  const overflow = await card.evaluate((el) => {
+    const edge = el.getBoundingClientRect().right;
+    const column = el.parentElement!.getBoundingClientRect().right;
+    const widest = Math.max(...[...el.querySelectorAll("*")].map((c) => c.getBoundingClientRect().right));
+    return { content: widest - edge, card: edge - column };
+  });
+  expect(overflow.content).toBeLessThanOrEqual(0);
+  expect(overflow.card).toBeLessThanOrEqual(0);
+});

@@ -113,7 +113,8 @@ function DealCard({
       aria-label={deal.title}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       className={cn(
-        "grid gap-2 rounded-lg border bg-background p-2.5 text-sm",
+        // grid-cols-1 caps the content at the card's width; without it, long names stretch the card.
+        "grid grid-cols-1 gap-2 rounded-lg border bg-background p-2.5 text-sm",
         isDragging && "relative z-10 shadow-lg",
       )}
     >
@@ -128,13 +129,15 @@ function DealCard({
           <GripVertical className="size-4" />
         </button>
         <div className="min-w-0 flex-1">
-          <Link href={deal.href} className="font-medium hover:underline">
+          <Link href={deal.href} className="font-medium break-words hover:underline">
             {deal.title}
           </Link>
-          <p className="truncate text-xs text-muted-foreground">{deal.subtitle}</p>
         </div>
         <span className="tabular-nums">{deal.value !== undefined && formatMoney(deal.value)}</span>
       </div>
+      <p className="-mt-1.5 truncate pl-5 text-xs text-muted-foreground" title={deal.subtitle}>
+        {deal.subtitle}
+      </p>
       <NativeSelect
         size="sm"
         className="w-full"

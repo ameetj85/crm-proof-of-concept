@@ -155,6 +155,7 @@
 /* The primary colour is a gradient. Applied here so the generated components/ui files stay unedited. */
 @layer components {
   [data-slot="button"][data-variant="default"],
+  [data-slot="dialog-trigger"][data-variant="default"],
   [data-slot="badge"][data-variant="default"],
   [data-slot="checkbox"][data-state="checked"] {
     background-image: var(--gradient-primary);
@@ -169,7 +170,8 @@
   [data-slot="table-header"] {
     @apply bg-muted;
   }
-  [data-slot="button"][data-variant="default"]:hover {
+  [data-slot="button"][data-variant="default"]:hover,
+  [data-slot="dialog-trigger"][data-variant="default"]:hover {
     filter: brightness(1.12);
   }
 }

@@ -1,0 +1,140 @@
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { createTask, deleteTask, setTaskArchived, setTaskDone, updateTask } from "@/actions/tasks";
+import { ActionButton, ConfirmButton, DoneCheckbox } from "@/components/crm/action-buttons";
+import { TaskFields } from "@/components/crm/fields";
+import { FormDialog, type Option } from "@/components/crm/form";
+import { Empty } from "@/components/crm/page-parts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Prisma } from "@/generated/prisma/client";
+import { can, isRep, ownedBy, type CurrentUser } from "@/lib/access";
+import { formatDay, fullName, startOfTodayUtc } from "@/lib/format";
+import { prisma } from "@/lib/prisma";
+import { cn } from "@/lib/utils";
+
+export function NewTaskButton({
+  user,
+  owners,
+  ...link
+}: {
+  user: CurrentUser;
+  owners: Option[] | null;
+  contactId?: string;
+  dealId?: string;
+}) {
+  return (
+    <FormDialog
+      title="New task"
+      submitLabel="Create task"
+      action={createTask}
+      trigger={
+        <Button size="sm" variant="outline">
+          New task
+        </Button>
+      }
+    >
+      <TaskFields owners={owners} userId={user.id} {...link} />
+    </FormDialog>
+  );
+}
+
+export async function TaskList({
+  user,
+  owners,
+  where,
+  archived = false,
+  take = 200,
+}: {
+  user: CurrentUser;
+  owners: Option[] | null;
+  where: Prisma.TaskWhereInput;
+  archived?: boolean;
+  take?: number;
+}) {
+  const tasks = await prisma.task.findMany({
+    where: { AND: [where, { archivedAt: archived ? { not: null } : null }, ownedBy(user)] },
+    orderBy: [{ completedAt: "asc" }, { dueDate: { sort: "asc", nulls: "last" } }],
+    take,
+    include: { contact: true, deal: true, owner: { select: { name: true } } },
+  });
+  if (!tasks.length) return <Empty>No tasks.</Empty>;
+
+  const canDelete = await can(user, { task: ["delete"] });
+  const today = startOfTodayUtc();
+  // A task can be linked to a record that has since moved to another rep.
+  const visible = (row: { ownerId: string } | null) =>
+    row !== null && (!isRep(user) || row.ownerId === user.id);
+
+  return (
+    <ul className="grid gap-1">
+      {tasks.map((task) => {
+        const done = task.completedAt !== null;
+        const overdue = !done && task.dueDate !== null && task.dueDate < today;
+        return (
+          <li key={task.id} className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-sm">
+            <DoneCheckbox
+              done={done}
+              label={`Complete ${task.title}`}
+              action={setTaskDone.bind(null, task.id)}
+            />
+            <div className="min-w-0 flex-1">
+              <span className={cn(done && "text-muted-foreground line-through")}>{task.title}</span>
+              <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                {task.dueDate && (
+                  <span className={cn(overdue && "text-destructive")}>
+                    {overdue ? "Overdue" : "Due"} {formatDay(task.dueDate)}
+                  </span>
+                )}
+                {task.contact && visible(task.contact) && (
+                  <Link href={`/contacts/${task.contact.id}`} className="hover:underline">
+                    {fullName(task.contact)}
+                  </Link>
+                )}
+                {task.deal && visible(task.deal) && (
+                  <Link href={`/deals/${task.deal.id}`} className="hover:underline">
+                    {task.deal.title}
+                  </Link>
+                )}
+                {!isRep(user) && <span>{task.owner.name}</span>}
+              </div>
+            </div>
+            <Badge variant={task.priority === "high" ? "default" : "outline"}>{task.priority}</Badge>
+            <FormDialog
+              title="Edit task"
+              action={updateTask.bind(null, task.id)}
+              trigger={
+                <Button size="icon-sm" variant="ghost" aria-label={`Edit ${task.title}`}>
+                  <Pencil />
+                </Button>
+              }
+            >
+              <TaskFields task={task} owners={owners} userId={user.id} />
+            </FormDialog>
+            <ActionButton
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`${archived ? "Restore" : "Archive"} ${task.title}`}
+              action={setTaskArchived.bind(null, task.id, !archived)}
+            >
+              {archived ? <ArchiveRestore /> : <Archive />}
+            </ActionButton>
+            {canDelete && (
+              <ConfirmButton
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Delete ${task.title}`}
+                title="Delete this task?"
+                description="This can't be undone."
+                confirmLabel="Delete"
+                action={deleteTask.bind(null, task.id)}
+              >
+                <Trash2 />
+              </ConfirmButton>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

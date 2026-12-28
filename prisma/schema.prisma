@@ -1,0 +1,415 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Better Auth (field names are required by the library) ----------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String?   @default("rep") // admin | manager | rep
+  banned        Boolean?  @default(false)
+  banReason     String?
+  banExpires    DateTime?
+
+  sessions     Session[]
+  accounts     Account[]
+  companies    Company[]
+  contacts     Contact[]
+  deals        Deal[]
+  activities   Activity[]
+  tasks        Task[]
+  leads        Lead[]
+  onboardings  Onboarding[]
+  routingRules RoutingRule[]
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  impersonatedBy String?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Jwks {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  alg        String?
+  crv        String?
+}
+
+// ---------- CRM. Every record has an owner; reps only see their own. ----------
+// Owner relations are Restrict, so a user who owns records is banned, not deleted.
+
+model Company {
+  id           String             @id @default(cuid())
+  name         String
+  domain       String?
+  industry     String?
+  archivedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  ownerId      String
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  contacts     Contact[]
+  deals        Deal[]
+  tags         Tag[]
+  leads        Lead[]
+  customValues CustomFieldValue[]
+
+  @@index([ownerId])
+}
+
+model Contact {
+  id           String             @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  phoneKey     String? // digits only, for duplicate matching
+  role         String? // job title
+  archivedAt   DateTime?
+  mergedIntoId String? // set when archived by a duplicate merge
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  companyId    String?
+  company      Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  ownerId      String
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  deals        Deal[]
+  activities   Activity[]
+  tasks        Task[]
+  tags         Tag[]
+  leads        Lead[]
+  customValues CustomFieldValue[]
+
+  @@index([ownerId])
+  @@index([companyId])
+  @@index([email])
+  @@index([phoneKey])
+}
+
+model Tag {
+  id        String    @id @default(cuid())
+  name      String    @unique // stored lower-case
+  contacts  Contact[]
+  companies Company[]
+}
+
+model PipelineStage {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  position    Int
+  probability Int // 0-100
+  type        String           @default("open") // open | won | lost
+  deals       Deal[]
+  events      DealStageEvent[]
+  playbook    PlaybookItem[]
+}
+
+model Deal {
+  id           String           @id @default(cuid())
+  title        String
+  value        Int // whole US dollars
+  closeDate    DateTime? // expected close, UTC midnight
+  closedAt     DateTime? // set when the deal enters a won/lost stage
+  archivedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  stageId      String
+  stage        PipelineStage    @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  contactId    String?
+  contact      Contact?         @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  companyId    String?
+  company      Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  ownerId      String
+  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  activities   Activity[]
+  tasks        Task[]
+  stageEvents  DealStageEvent[]
+  playbookDone PlaybookDone[]
+  onboarding   Onboarding?
+  lead         Lead?
+
+  @@index([ownerId])
+  @@index([stageId])
+  @@index([contactId])
+  @@index([companyId])
+}
+
+model Activity {
+  id         String    @id @default(cuid())
+  type       String // note | call | email | meeting
+  notes      String
+  occurredAt DateTime
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  contactId  String?
+  contact    Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  leadId     String?
+  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealId     String?
+  deal       Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  ownerId    String
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([contactId, occurredAt])
+  @@index([dealId, occurredAt])
+  @@index([leadId, occurredAt])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  priority    String    @default("medium") // low | medium | high
+  dueDate     DateTime? // UTC midnight
+  completedAt DateTime?
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  contactId   String?
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId      String?
+  deal        Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  ownerId     String // assignee
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId, completedAt])
+  @@index([contactId])
+  @@index([dealId])
+}
+
+// No foreign keys on purpose: entries must outlive the records and users they describe.
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  actorId    String?
+  actorName  String
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+
+  @@index([createdAt])
+}
+
+// Registration is by invitation only. Only a hash of the token is stored.
+model Invitation {
+  id         String    @id @default(cuid())
+  email      String
+  role       String
+  tokenHash  String    @unique
+  invitedBy  String // display name, kept for the record
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([email])
+}
+
+model Lead {
+  id          String      @id @default(cuid())
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  companyName String?
+  jobTitle    String?
+  companySize Int?
+  territory   String?
+  source      String
+  message     String?
+  status      String      @default("new") // new | working | qualified | unqualified | converted
+  score       Int         @default(0) // maintained by refreshScore() in lib/leads.ts
+  archivedAt  DateTime?
+  convertedAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  companyId   String?
+  company     Company?    @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId   String?
+  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId      String?     @unique
+  deal        Deal?       @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  events      LeadEvent[]
+  activities  Activity[]
+
+  @@index([ownerId, score])
+  @@index([email])
+}
+
+// Automatic engagement signals. Calls, meetings and so on are Activities.
+model LeadEvent {
+  id        String   @id @default(cuid())
+  type      String // form_submission | email_open | email_click
+  detail    String?
+  createdAt DateTime @default(now())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, type])
+}
+
+// First match by position wins.
+model RoutingRule {
+  id       String @id @default(cuid())
+  position Int
+  field    String // territory | source
+  value    String // stored lower-case
+  ownerId  String
+  owner    User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  keyHash    String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+}
+
+model CustomField {
+  id       String             @id @default(cuid())
+  entity   String // contact | company
+  label    String
+  type     String // text | number | date | select
+  options  String             @default("") // comma-separated, for select
+  position Int
+  values   CustomFieldValue[]
+
+  @@unique([entity, label])
+}
+
+model CustomFieldValue {
+  id        String      @id @default(cuid())
+  value     String
+  fieldId   String
+  field     CustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact?    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  companyId String?
+  company   Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([fieldId, contactId])
+  @@unique([fieldId, companyId])
+  @@index([contactId])
+  @@index([companyId])
+}
+
+// One row each time a deal enters a stage. Reports are built from these.
+model DealStageEvent {
+  id        String        @id @default(cuid())
+  enteredAt DateTime      @default(now())
+  dealId    String
+  deal      Deal          @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  stageId   String
+  stage     PipelineStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+}
+
+model PlaybookItem {
+  id       String         @id @default(cuid())
+  kind     String // checklist | template
+  title    String
+  body     String? // message text, for templates
+  required Boolean        @default(false)
+  position Int
+  stageId  String
+  stage    PipelineStage  @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  done     PlaybookDone[]
+
+  @@index([stageId])
+}
+
+model PlaybookDone {
+  dealId String
+  itemId String
+  doneAt DateTime     @default(now())
+  doneBy String
+  deal   Deal         @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  item   PlaybookItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([dealId, itemId])
+}
+
+model Onboarding {
+  id          String      @id @default(cuid())
+  phase       String      @default("kickoff") // kickoff | implementation | live
+  cancelledAt DateTime? // the deal was reopened
+  createdAt   DateTime    @default(now())
+  dealId      String      @unique
+  deal        Deal        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  ownerId     String // who runs it; may differ from the deal's owner
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  milestones  Milestone[]
+
+  @@index([ownerId])
+}
+
+model Milestone {
+  id           String     @id @default(cuid())
+  title        String
+  dueDate      DateTime? // UTC midnight
+  doneAt       DateTime?
+  position     Int
+  onboardingId String
+  onboarding   Onboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId])
+}

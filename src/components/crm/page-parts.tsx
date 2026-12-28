@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Option } from "@/components/crm/form";
 import { Hint, HintedLabel } from "@/components/crm/hint";
@@ -7,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { listQuery } from "@/lib/list-query";
 import { PAGE_SIZE } from "@/lib/queries";
 
 export function PageHeader({
@@ -43,13 +45,14 @@ export function FilterBar({
   get: (key: string) => string;
   searchHint: string;
   filters: Filter[];
+  /** Kept as they are when the form is submitted, such as the sort order. */
   hidden?: Record<string, string>;
 }) {
   return (
     <Form action={path} className="mb-4 flex flex-wrap items-center gap-2">
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {Object.entries(hidden).map(
+        ([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />,
+      )}
       <Hint hint={searchHint}>
         <Input
           name="q"
@@ -83,11 +86,10 @@ export function FilterBar({
 
 /** A plain link, not next/link: prefetching would run the export. */
 export function ExportButton({ entity, params }: { entity: string; params: Record<string, string> }) {
-  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
   return (
     <Hint hint={`Download the ${entity} that match the current filters as a spreadsheet file`}>
       <Button variant="outline" asChild>
-        <a href={`/api/export/${entity}?${query}`} download>
+        <a href={`/api/export/${entity}?${listQuery(params)}`} download>
           Export CSV
         </a>
       </Button>
@@ -116,10 +118,9 @@ export function Pagination({
 }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const href = (p: number) =>
-    `${path}?${new URLSearchParams({
-      ...Object.fromEntries(Object.entries(params).filter(([, v]) => v)),
-      page: String(p),
-    })}`;
+    `${path}?${new URLSearchParams([...new URLSearchParams(listQuery(params)), ["page", String(p)]])}`;
+  // Archiving everything on the last page leaves the URL pointing past the end.
+  if (page > pages) redirect(href(pages));
   return (
     <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
       <span>

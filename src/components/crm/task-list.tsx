@@ -2,6 +2,7 @@ import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { createTask, deleteTask, setTaskArchived, setTaskDone, updateTask } from "@/actions/tasks";
 import { ActionButton, ConfirmButton, DoneCheckbox } from "@/components/crm/action-buttons";
+import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
 import { TaskFields } from "@/components/crm/fields";
 import { FormDialog, type Option } from "@/components/crm/form";
 import { Empty } from "@/components/crm/page-parts";
@@ -10,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import type { Prisma } from "@/generated/prisma/client";
 import { can, isRep, ownedBy, type CurrentUser } from "@/lib/access";
 import { archiveHint, formatDay, fullName, startOfTodayUtc } from "@/lib/format";
+import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
+import { taskOrder } from "@/lib/sort";
 import { cn } from "@/lib/utils";
 
 export function NewTaskButton({
@@ -46,19 +49,26 @@ export async function TaskList({
   where,
   archived = false,
   take = 200,
+  list,
 }: {
   user: CurrentUser;
   owners: Option[] | null;
   where: Prisma.TaskWhereInput;
   archived?: boolean;
   take?: number;
+  /** The Tasks page's filters. Turns on sorting and bulk actions. */
+  list?: Record<string, string>;
 }) {
-  const tasks = await prisma.task.findMany({
-    where: { AND: [where, { archivedAt: archived ? { not: null } : null }, ownedBy(user)] },
-    orderBy: [{ completedAt: "asc" }, { dueDate: { sort: "asc", nulls: "last" } }],
-    take,
-    include: { contact: true, deal: true, owner: { select: { name: true } } },
-  });
+  const scoped = { AND: [where, { archivedAt: archived ? { not: null } : null }, ownedBy(user)] };
+  const [tasks, total] = await Promise.all([
+    prisma.task.findMany({
+      where: scoped,
+      orderBy: taskOrder(list?.sort ?? ""),
+      take,
+      include: { contact: true, deal: true, owner: { select: { name: true } } },
+    }),
+    list ? prisma.task.count({ where: scoped }) : 0,
+  ]);
   if (!tasks.length) return <Empty>No tasks.</Empty>;
 
   const canDelete = await can(user, { task: ["delete"] });
@@ -67,7 +77,7 @@ export async function TaskList({
   const visible = (row: { ownerId: string } | null) =>
     row !== null && (!isRep(user) || row.ownerId === user.id);
 
-  return (
+  const items = (
     <ul className="grid gap-1">
       {tasks.map((task) => {
         const done = task.completedAt !== null;
@@ -137,9 +147,30 @@ export async function TaskList({
                 <Trash2 />
               </ConfirmButton>
             )}
+            {list && <SelectRow id={task.id} label={task.title} />}
           </li>
         );
       })}
     </ul>
+  );
+  if (!list) return items;
+  return (
+    <BulkList
+      list="tasks"
+      ids={tasks.map((t) => t.id)}
+      total={total}
+      query={listQuery(list)}
+      owners={owners}
+      archived={archived}
+    >
+      <div className="mb-1 flex items-center justify-between gap-3 px-1 text-sm text-muted-foreground">
+        <span>{total > tasks.length ? `Showing ${tasks.length} of ${total} tasks` : ""}</span>
+        <span className="flex items-center gap-2">
+          Select all
+          <SelectPage />
+        </span>
+      </div>
+      {items}
+    </BulkList>
   );
 }

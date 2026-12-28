@@ -35,6 +35,8 @@ const PAGES = [
   "/admin/audit",
   "/admin/backups",
   "/account",
+  "/search?q=a",
+  "/tasks?q=a&sort=title",
 ];
 
 test("every control on every page has a hint", async ({ page }) => {

@@ -5,6 +5,7 @@ import { ActionError, authorize, ownedBy, resolveOwner } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertPlaybookDone, onStageEntered, startOnboarding } from "@/lib/deal-stage";
 import { assertLinks } from "@/lib/links";
+import { notifyAssigned } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { dealSchema } from "@/types/crm";
 
@@ -44,6 +45,7 @@ export async function createDeal(formData: FormData) {
       });
       await onStageEntered(tx, deal.id, owner, stage);
       await audit(tx, user, "deal.create", deal.id, `Created deal ${deal.title} in ${stage.name}`);
+      await notifyAssigned(tx, user, owner, "deal", { id: deal.id, label: deal.title });
       return deal.id;
     });
     return { message: "Deal created", redirectTo: `/deals/${id}` };
@@ -73,6 +75,7 @@ export async function updateDeal(id: string, formData: FormData) {
       }
       if (owner !== before.ownerId) {
         await audit(tx, user, "deal.reassign", id, `Reassigned deal ${data.title}`);
+        await notifyAssigned(tx, user, owner, "deal", { id, label: data.title });
       }
     });
     return { message: "Deal saved" };

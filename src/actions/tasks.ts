@@ -4,6 +4,7 @@ import { runAction, parseForm } from "@/lib/action";
 import { ActionError, authorize, ownedBy, resolveOwner } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertLinks } from "@/lib/links";
+import { notifyAssigned } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { taskSchema } from "@/types/crm";
 
@@ -13,7 +14,10 @@ export async function createTask(formData: FormData) {
     const { ownerId, ...data } = parseForm(taskSchema, formData);
     const owner = await resolveOwner(user, ownerId);
     await assertLinks(user, data);
-    await prisma.task.create({ data: { ...data, ownerId: owner } });
+    await prisma.$transaction(async (tx) => {
+      const { id } = await tx.task.create({ data: { ...data, ownerId: owner } });
+      await notifyAssigned(tx, user, owner, "task", { id, label: data.title });
+    });
     return { message: "Task created" };
   });
 }
@@ -27,7 +31,12 @@ export async function updateTask(id: string, formData: FormData) {
     if (!before) throw new ActionError("Task not found.");
     const owner = await resolveOwner(user, ownerId, before.ownerId);
     await assertLinks(user, data, before);
-    await prisma.task.update({ where, data: { ...data, ownerId: owner } });
+    await prisma.$transaction(async (tx) => {
+      await tx.task.update({ where, data: { ...data, ownerId: owner } });
+      if (owner !== before.ownerId) {
+        await notifyAssigned(tx, user, owner, "task", { id, label: data.title });
+      }
+    });
     return { message: "Task saved" };
   });
 }

@@ -68,6 +68,19 @@ export function dealWhere(user: CurrentUser, get: Get) {
   } satisfies Prisma.DealWhereInput;
 }
 
+export function taskWhere(user: CurrentUser, get: Get) {
+  const status = get("status");
+  return {
+    AND: [
+      get("q") ? { title: { contains: get("q") } } : {},
+      status === "archived" ? {} : { completedAt: status === "done" ? { not: null } : null },
+      { archivedAt: status === "archived" ? { not: null } : null },
+      get("owner") ? { ownerId: get("owner") } : {},
+      ownedBy(user),
+    ],
+  } satisfies Prisma.TaskWhereInput;
+}
+
 export function leadWhere(user: CurrentUser, get: Get) {
   return {
     AND: [
@@ -77,6 +90,7 @@ export function leadWhere(user: CurrentUser, get: Get) {
           { lastName: { contains: w } },
           { email: { contains: w } },
           { companyName: { contains: w } },
+          { phone: { contains: w } },
         ],
       })),
       // Converted leads live on as contacts and deals, so they're hidden unless asked for.

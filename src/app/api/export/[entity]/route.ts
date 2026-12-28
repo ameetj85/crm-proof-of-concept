@@ -5,6 +5,7 @@ import { toCsv } from "@/lib/csv";
 import { customFields, toCustomValues, type Entity } from "@/lib/custom-fields";
 import { companyWhere, contactWhere, dealWhere, leadWhere } from "@/lib/filters";
 import { prisma } from "@/lib/prisma";
+import { companyOrder, contactOrder, dealOrder, leadOrder } from "@/lib/sort";
 
 const owner = { select: { name: true } } as const;
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
     rows = (
       await prisma.contact.findMany({
         where: contactWhere(user, get, query),
-        orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+        orderBy: contactOrder(get("sort")),
         include: { company: true, tags: true, owner, customValues: true },
       })
     ).map((c) => [
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
     rows = (
       await prisma.company.findMany({
         where: companyWhere(user, get, query),
-        orderBy: { name: "asc" },
+        orderBy: companyOrder(user, get("sort")),
         include: { tags: true, owner, customValues: true },
       })
     ).map((c) => [
@@ -81,7 +82,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
     rows = (
       await prisma.deal.findMany({
         where: dealWhere(user, get),
-        orderBy: { updatedAt: "desc" },
+        orderBy: dealOrder(get("sort")),
         include: { stage: true, company: true, owner },
       })
     ).map((d) => [d.title, d.value, d.stage.name, d.closeDate, d.closedAt, d.company?.name, d.owner.name]);
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/e
     rows = (
       await prisma.lead.findMany({
         where: leadWhere(user, get),
-        orderBy: { score: "desc" },
+        orderBy: leadOrder(get("sort")),
         include: { owner },
       })
     ).map((l) => [

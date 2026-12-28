@@ -251,12 +251,13 @@ export function Field({
   );
 }
 
-export function NowField({ name, label }: FieldProps) {
-  const [now] = useState(() => {
-    const d = new Date();
+/** A date and time in the viewer's time zone. Starts at the current time unless given a value. */
+export function DateTimeField({ name, label, value }: FieldProps & { value?: Date }) {
+  const [initial] = useState(() => {
+    const d = value ?? new Date();
     return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   });
-  return <Field name={name} label={label} type="datetime-local" defaultValue={now} />;
+  return <Field name={name} label={label} type="datetime-local" defaultValue={initial} />;
 }
 
 export function TextareaField({ name, label, hint, defaultValue }: FieldProps & { defaultValue?: string }) {

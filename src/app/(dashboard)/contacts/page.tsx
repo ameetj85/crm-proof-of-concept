@@ -13,14 +13,18 @@ import {
   Tags,
 } from "@/components/crm/page-parts";
 import { Hint } from "@/components/crm/hint";
+import { SavedFilters, SortHead } from "@/components/crm/list-tools";
+import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ownedBy, requireUser } from "@/lib/access";
 import { customFields } from "@/lib/custom-fields";
 import { contactWhere } from "@/lib/filters";
 import { fullName } from "@/lib/format";
+import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
 import { companyOptions, customFilters, listParams, ownerOptions } from "@/lib/queries";
+import { DEFAULT_SORT, contactOrder } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Contacts" };
 
@@ -39,7 +43,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const [contacts, total, tags, companies, owners, fields, fieldFilters] = await Promise.all([
     prisma.contact.findMany({
       where,
-      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      orderBy: contactOrder(get("sort")),
       skip,
       take,
       include: { company: true, owner: { select: { name: true } }, tags: true },
@@ -51,7 +55,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     customFields("contact"),
     customFilters("contact"),
   ]);
-  const filters = { q, tag, company, owner, archived, ...custom };
+  const filters = { q, tag, company, owner, archived, sort: get("sort"), ...custom };
+
+  const sorting = { path: "/contacts", params: filters, fallback: DEFAULT_SORT.contacts };
 
   return (
     <>
@@ -76,6 +82,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       <FilterBar
         path="/contacts"
         get={get}
+        hidden={{ sort: get("sort") }}
         searchHint="Search by name, email or phone"
         filters={[
           { name: "company", label: "Company", emptyLabel: "All companies", options: companies },
@@ -90,36 +97,52 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           ARCHIVED_FILTER,
         ]}
       />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Company</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Phone</TableHead>
-            <TableHead>Tags</TableHead>
-            <TableHead>Owner</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {contacts.map((c) => (
-            <TableRow key={c.id}>
-              <TableCell>
-                <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
-                  {fullName(c)}
-                </Link>
-              </TableCell>
-              <TableCell>{c.company?.name ?? "—"}</TableCell>
-              <TableCell>{c.email ?? "—"}</TableCell>
-              <TableCell>{c.phone ?? "—"}</TableCell>
-              <TableCell>
-                <Tags tags={c.tags} />
-              </TableCell>
-              <TableCell>{c.owner.name}</TableCell>
+      <SavedFilters user={user} list="contacts" params={filters} />
+      <BulkList
+        list="contacts"
+        ids={contacts.map((c) => c.id)}
+        total={total}
+        query={listQuery(filters)}
+        owners={owners}
+        archived={filters.archived !== ""}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8">
+                <SelectPage />
+              </TableHead>
+              <SortHead {...sorting} column="name" label="Name" />
+              <SortHead {...sorting} column="company" label="Company" />
+              <SortHead {...sorting} column="email" label="Email" />
+              <SortHead {...sorting} column="phone" label="Phone" />
+              <TableHead>Tags</TableHead>
+              <SortHead {...sorting} column="owner" label="Owner" />
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {contacts.map((c) => (
+              <TableRow key={c.id}>
+                <TableCell>
+                  <SelectRow id={c.id} label={fullName(c)} />
+                </TableCell>
+                <TableCell>
+                  <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
+                    {fullName(c)}
+                  </Link>
+                </TableCell>
+                <TableCell>{c.company?.name ?? "—"}</TableCell>
+                <TableCell>{c.email ?? "—"}</TableCell>
+                <TableCell>{c.phone ?? "—"}</TableCell>
+                <TableCell>
+                  <Tags tags={c.tags} />
+                </TableCell>
+                <TableCell>{c.owner.name}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </BulkList>
       <Pagination path="/contacts" params={filters} page={page} total={total} />
     </>
   );

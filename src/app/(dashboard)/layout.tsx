@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { FindAnything } from "@/components/crm/find-anything";
 import { Hint } from "@/components/crm/hint";
 import { Nav, SignOutButton } from "@/components/crm/nav";
+import { Notifications } from "@/components/crm/notifications";
 import { ThemeToggle } from "@/components/crm/theme-toggle";
 import { requireSignedIn } from "@/lib/access";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/">) {
   const user = await requireSignedIn();
+  // Until an admin has two-factor sign-in, the account page is the only one that opens.
+  const ready = user.role !== "admin" || user.twoFactor;
   return (
     <div className="min-h-screen md:grid md:grid-cols-[13rem_1fr]">
       <aside className="flex flex-col gap-4 bg-gradient-sidebar p-3 text-white md:sticky md:top-0 md:h-screen">
@@ -22,11 +26,15 @@ export default async function DashboardLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <div className="min-w-0">
-        {/* On phones the navigation comes first, so pin the toggle to the top corner instead. */}
-        <div className="absolute top-2 right-3 md:static md:flex md:justify-end md:px-8 md:pt-4">
-          <ThemeToggle />
+        <div className="flex items-center gap-2 px-4 pt-4 md:px-8">
+          {ready && <FindAnything />}
+          {/* On phones the navigation comes first, so pin these to the top corner instead. */}
+          <div className="absolute top-2 right-3 flex gap-2 md:static md:ml-auto">
+            {ready && <Notifications />}
+            <ThemeToggle />
+          </div>
         </div>
-        <main className="p-4 md:px-8 md:pt-3 md:pb-8">{children}</main>
+        <main className="p-4 md:px-8 md:pt-5 md:pb-8">{children}</main>
       </div>
     </div>
   );

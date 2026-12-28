@@ -10,6 +10,7 @@ import { customFields, parseCustom, saveCustom } from "@/lib/custom-fields";
 import { matching } from "@/lib/duplicates";
 import { refreshScore } from "@/lib/leads";
 import { tagConnect } from "@/lib/links";
+import { notify } from "@/lib/notify";
 import { phoneKey } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { companySchema, contactSchema, leadSchema, type ImportReport } from "@/types/crm";
@@ -17,6 +18,7 @@ import { companySchema, contactSchema, leadSchema, type ImportReport } from "@/t
 const MAX_ROWS = 2000;
 type Row = Record<string, string>;
 type Importer = (row: Row) => Promise<"created" | "duplicate">;
+type Assigned = Map<string, number>; // owner id -> new leads
 
 /** Imports valid rows, skips duplicates, and reports bad rows by their line in the file. */
 export async function importCsv(entity: "contacts" | "companies" | "leads", formData: FormData) {
@@ -35,11 +37,12 @@ export async function importCsv(entity: "contacts" | "companies" | "leads", form
     if (!rows.length) throw new ActionError("The file has no rows below the header.");
     if (rows.length > MAX_ROWS) throw new ActionError(`Import at most ${MAX_ROWS} rows at a time.`);
 
+    const assigned: Assigned = new Map();
     const importRow = await {
       contacts: contactImporter,
       companies: companyImporter,
       leads: leadImporter,
-    }[entity](user);
+    }[entity](user, assigned);
     const report: ImportReport = { created: 0, duplicates: 0, errors: [] };
     for (const [i, row] of rows.entries()) {
       try {
@@ -52,6 +55,13 @@ export async function importCsv(entity: "contacts" | "companies" | "leads", form
       }
     }
     await audit(prisma, user, "import.create", entity, `Imported ${report.created} ${entity}`);
+    for (const [ownerId, count] of assigned) {
+      if (ownerId === user.id) continue;
+      await notify(prisma, ownerId, {
+        message: `${user.name} imported ${count} ${count === 1 ? "lead" : "leads"} for you`,
+        href: "/leads",
+      });
+    }
     return { report };
   });
 }
@@ -142,7 +152,7 @@ async function companyImporter(user: CurrentUser): Promise<Importer> {
   };
 }
 
-async function leadImporter(user: CurrentUser): Promise<Importer> {
+async function leadImporter(user: CurrentUser, assigned: Assigned): Promise<Importer> {
   const ownerOf = await ownerResolver(user);
   return async (row) => {
     const data = leadSchema.omit({ ownerId: true }).parse({
@@ -165,6 +175,7 @@ async function leadImporter(user: CurrentUser): Promise<Importer> {
       const lead = await tx.lead.create({ data: { ...data, ownerId } });
       await refreshScore(tx, lead.id);
     });
+    assigned.set(ownerId, (assigned.get(ownerId) ?? 0) + 1);
     return "created";
   };
 }

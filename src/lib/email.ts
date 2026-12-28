@@ -29,7 +29,7 @@ function smtpConfig() {
 }
 
 type Message = { to: string; subject: string; text: string; html: string };
-export type EmailResult = { sent: true } | { sent: false; reason: string };
+export type EmailResult = { sent: true } | { sent: false; reason: string; badAddress?: true };
 
 /** Never throws for delivery problems: callers decide what to do when an email can't be sent. */
 export async function sendEmail(message: Message): Promise<EmailResult> {
@@ -52,7 +52,9 @@ export async function sendEmail(message: Message): Promise<EmailResult> {
           "The mail server rejected the sign-in. Check SMTP_USER and SMTP_PASS; Gmail needs an app password.",
       };
     }
-    if (code === "EENVELOPE") return { sent: false, reason: "The mail server rejected the address." };
+    if (code === "EENVELOPE") {
+      return { sent: false, reason: "The mail server rejected the address.", badAddress: true };
+    }
     return { sent: false, reason: "The mail server couldn't be reached or refused the message." };
   }
 }

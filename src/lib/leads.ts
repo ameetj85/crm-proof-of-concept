@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { notify } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { scoreBreakdown, type ScoreInput } from "@/lib/scoring";
 import type { CaptureInput } from "@/types/crm";
@@ -56,6 +57,10 @@ export function captureLead({ message, ...input }: CaptureInput, source: string)
     });
     await refreshScore(tx, lead.id);
     if (!existing) {
+      await notify(tx, lead.ownerId, {
+        message: `New lead from ${data.source}: ${lead.firstName} ${lead.lastName}`,
+        href: `/leads/${lead.id}`,
+      });
       await tx.auditLog.create({
         data: {
           actorName: source,

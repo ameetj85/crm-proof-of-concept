@@ -1,7 +1,8 @@
-import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
-import { deleteActivity, logActivity, setActivityArchived } from "@/actions/activities";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { deleteActivity, logActivity, setActivityArchived, updateActivity } from "@/actions/activities";
 import { ActionButton, ConfirmButton } from "@/components/crm/action-buttons";
-import { FormDialog, NowField, SelectField, TextareaField } from "@/components/crm/form";
+import { DateTimeField, FormDialog, SelectField, TextareaField } from "@/components/crm/form";
 import { Hint } from "@/components/crm/hint";
 import { LocalTime } from "@/components/crm/local-time";
 import { Empty, Section } from "@/components/crm/page-parts";
@@ -12,7 +13,10 @@ import { can, isRep, readableActivity, type CurrentUser } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { ACTIVITY_TYPES } from "@/types/crm";
 
-/** Newest first. The caller must already have checked access to the contact, deal or lead. */
+/**
+ * Newest first. A contact's timeline also has what was logged on their deals, as far as the user may
+ * read it. The caller must already have checked access to the contact, deal or lead.
+ */
 export async function Timeline({
   user,
   target,
@@ -20,19 +24,32 @@ export async function Timeline({
   user: CurrentUser;
   target: { contactId: string } | { dealId: string } | { leadId: string };
 }) {
+  const onContact = "contactId" in target;
   const [activities, canDelete] = await Promise.all([
     prisma.activity.findMany({
-      where: { AND: [target, readableActivity(user)] },
+      where: {
+        AND: [onContact ? { OR: [target, { deal: target }] } : target, readableActivity(user)],
+      },
       orderBy: { occurredAt: "desc" },
       take: 200,
-      include: { owner: { select: { name: true } } },
+      include: {
+        owner: { select: { name: true } },
+        deal: { select: { id: true, title: true, ownerId: true } },
+      },
     }),
     can(user, { activity: ["delete"] }),
   ]);
   const active = activities.filter((a) => !a.archivedAt);
   const archived = activities.filter((a) => a.archivedAt);
   const entry = (a: (typeof activities)[number]) => (
-    <Entry key={a.id} activity={a} canEdit={!isRep(user) || a.ownerId === user.id} canDelete={canDelete} />
+    <Entry
+      key={a.id}
+      activity={a}
+      // A rep's own entry can be on a deal that has since moved to someone else.
+      deal={onContact && a.deal && (!isRep(user) || a.deal.ownerId === user.id) ? a.deal : null}
+      canEdit={!isRep(user) || a.ownerId === user.id}
+      canDelete={canDelete}
+    />
   );
 
   return (
@@ -50,14 +67,7 @@ export async function Timeline({
             </Button>
           }
         >
-          <SelectField
-            name="type"
-            label="Type"
-            options={ACTIVITY_TYPES.map((t) => ({ value: t, label: t }))}
-            defaultValue="note"
-          />
-          <NowField name="occurredAt" label="When" />
-          <TextareaField name="notes" label="Notes" />
+          <ActivityFields />
         </FormDialog>
       }
     >
@@ -75,12 +85,29 @@ export async function Timeline({
   );
 }
 
+function ActivityFields({ activity }: { activity?: Activity }) {
+  return (
+    <>
+      <SelectField
+        name="type"
+        label="Type"
+        options={ACTIVITY_TYPES.map((t) => ({ value: t, label: t }))}
+        defaultValue={activity?.type ?? "note"}
+      />
+      <DateTimeField name="occurredAt" label="When" value={activity?.occurredAt} />
+      <TextareaField name="notes" label="Notes" defaultValue={activity?.notes} />
+    </>
+  );
+}
+
 function Entry({
   activity: a,
+  deal,
   canEdit,
   canDelete,
 }: {
   activity: Activity & { owner: { name: string } };
+  deal: { id: string; title: string } | null;
   canEdit: boolean;
   canDelete: boolean;
 }) {
@@ -89,7 +116,32 @@ function Entry({
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="outline">{a.type}</Badge>
         <LocalTime value={a.occurredAt} />
-        <span className="mr-auto">{a.owner.name}</span>
+        <span className="mr-auto">
+          {a.owner.name}
+          {a.editedAt && " · edited"}
+          {deal && (
+            <>
+              {" · "}
+              <Link href={`/deals/${deal.id}`} className="hover:underline">
+                {deal.title}
+              </Link>
+            </>
+          )}
+        </span>
+        {canEdit && !a.archivedAt && (
+          <FormDialog
+            title="Edit activity"
+            hint="Correct this entry"
+            action={updateActivity.bind(null, a.id)}
+            trigger={
+              <Button size="icon-xs" variant="ghost" aria-label={`Edit ${a.type}`}>
+                <Pencil />
+              </Button>
+            }
+          >
+            <ActivityFields activity={a} />
+          </FormDialog>
+        )}
         {canEdit && (
           <ActionButton
             size="icon-xs"

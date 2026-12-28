@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parseForm, runAction } from "@/lib/action";
 import { ActionError, accessibleOnboarding, authorize, resolveOwner, type CurrentUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
+import { notifyAssigned } from "@/lib/notify";
 import { prisma } from "@/lib/prisma";
 import { milestoneSchema, ONBOARDING_PHASES } from "@/types/crm";
 
@@ -38,6 +39,9 @@ export async function assignOnboarding(id: string, formData: FormData) {
     await prisma.$transaction(async (tx) => {
       await tx.onboarding.update({ where: { id }, data: { ownerId } });
       await audit(tx, user, "onboarding.reassign", id, `Reassigned onboarding of ${before.deal.title}`);
+      if (ownerId !== before.ownerId) {
+        await notifyAssigned(tx, user, ownerId, "onboarding", { id, label: before.deal.title });
+      }
     });
     return { message: "Onboarding reassigned" };
   });

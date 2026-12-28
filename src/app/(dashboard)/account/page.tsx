@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
+import { setTaskEmails } from "@/actions/personal";
 import { ChangePasswordForm, TwoFactorSettings } from "@/components/crm/account";
+import { DoneCheckbox } from "@/components/crm/action-buttons";
 import { Details, PageHeader, Section } from "@/components/crm/page-parts";
 import { requireSignedIn } from "@/lib/access";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "My account" };
 
 export default async function AccountPage() {
   const user = await requireSignedIn();
+  const { taskEmails } = await prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { taskEmails: true },
+  });
   return (
     <>
       <PageHeader title="My account" />
@@ -24,6 +31,20 @@ export default async function AccountPage() {
               ]}
             />
           </Section>
+          {/* Admins can't change anything else until two-factor sign-in is on. */}
+          {(user.role !== "admin" || user.twoFactor) && (
+            <Section title="Email">
+              <div className="flex items-center gap-2 text-sm">
+                <DoneCheckbox
+                  done={taskEmails}
+                  label="Daily task email"
+                  hint="Get one email a day while you have tasks that are due or overdue"
+                  action={setTaskEmails}
+                />
+                Email me my due and overdue tasks each morning
+              </div>
+            </Section>
+          )}
           <Section title="Password">
             <ChangePasswordForm />
           </Section>

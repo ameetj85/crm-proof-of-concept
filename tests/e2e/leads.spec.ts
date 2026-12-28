@@ -39,6 +39,9 @@ test("the public form captures, attributes, routes and scores a lead", async ({ 
   await rep.goto(`/leads?q=${first}`);
   await expect(rep.getByText("1 result", { exact: true })).toBeVisible();
   await expect(rep.getByRole("cell", { name: "newsletter" })).toBeVisible();
+  // Told once, though the form was sent twice.
+  const inbox = await (await rep.request.get("/api/notifications")).text();
+  expect(inbox.split(`New lead from newsletter: ${first} Inbound`)).toHaveLength(2);
   await rep.getByRole("link", { name: new RegExp(first) }).click();
   // 20 for company size + 2 submissions at 10 each.
   await expect(rep.getByText("40 warm")).toBeVisible();
@@ -104,7 +107,7 @@ test.describe("as a rep", () => {
     });
     await expect(page.getByText("20 warm")).toBeVisible();
 
-    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await submitDialog(page, "Save", (d) => d.getByLabel("Status").selectOption("qualified"));
     await page.getByRole("button", { name: "Convert to deal" }).click();
     await submitDialog(page, "Convert", async (d) => {
@@ -118,6 +121,6 @@ test.describe("as a rep", () => {
 
     await page.goto(leadUrl);
     await expect(page.getByRole("link", { name: "Open deal" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   });
 });

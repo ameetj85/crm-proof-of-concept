@@ -12,13 +12,17 @@ import {
   Pagination,
 } from "@/components/crm/page-parts";
 import { Hint } from "@/components/crm/hint";
+import { SavedFilters, SortHead } from "@/components/crm/list-tools";
+import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isRep, requireUser } from "@/lib/access";
 import { dealWhere } from "@/lib/filters";
 import { formatDay, formatMoney } from "@/lib/format";
+import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
 import { companyOptions, contactOptions, listParams, ownerOptions, stageOptions } from "@/lib/queries";
+import { DEFAULT_SORT, dealOrder } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Deals" };
 
@@ -36,7 +40,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
   const [deals, total, stages, companies, contacts, owners] = await Promise.all([
     prisma.deal.findMany({
       where,
-      orderBy: { updatedAt: "desc" },
+      orderBy: dealOrder(isList ? get("sort") : ""),
       skip: isList ? skip : 0,
       take: isList ? take : BOARD_LIMIT,
       include: { stage: true, company: { select: { name: true } }, owner: { select: { name: true } } },
@@ -47,6 +51,15 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
     contactOptions(user),
     ownerOptions(user),
   ]);
+
+  const filters: Record<string, string> = {
+    view: isList ? "list" : "",
+    q,
+    owner,
+    // The board has no use for these.
+    ...(isList ? { stage, archived, sort: get("sort") } : {}),
+  };
+  const sorting = { path: "/deals", params: filters, fallback: DEFAULT_SORT.deals };
 
   return (
     <>
@@ -62,7 +75,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
             <Link href={isList ? "/deals" : "/deals?view=list"}>{isList ? "Board view" : "List view"}</Link>
           </Button>
         </Hint>
-        {isList && <ExportButton entity="deals" params={{ q, stage, owner, archived }} />}
+        {isList && <ExportButton entity="deals" params={filters} />}
         <FormDialog
           title="New deal"
           hint="Add a deal to the pipeline"
@@ -83,49 +96,60 @@ export default async function DealsPage({ searchParams }: PageProps<"/deals">) {
         path="/deals"
         get={get}
         searchHint="Search by deal title"
-        hidden={isList ? { view: "list" } : {}}
+        hidden={isList ? { view: "list", sort: get("sort") } : {}}
         filters={[
           ...(isList ? [{ name: "stage", label: "Stage", emptyLabel: "All stages", options: stages }] : []),
           ...(owners ? [{ name: "owner", label: "Owner", emptyLabel: "All owners", options: owners }] : []),
           ...(isList ? [ARCHIVED_FILTER] : []),
         ]}
       />
+      <SavedFilters user={user} list="deals" params={filters} />
       {isList ? (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Company</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead>Expected close</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead className="text-right">Value</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {deals.map((d) => (
-                <TableRow key={d.id}>
-                  <TableCell>
-                    <Link href={`/deals/${d.id}`} className="font-medium hover:underline">
-                      {d.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{d.company?.name ?? "—"}</TableCell>
-                  <TableCell>{d.stage.name}</TableCell>
-                  <TableCell>{formatDay(d.closeDate)}</TableCell>
-                  <TableCell>{d.owner.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMoney(d.value)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <Pagination
-            path="/deals"
-            params={{ view: "list", q, stage, owner, archived }}
-            page={page}
+          <BulkList
+            list="deals"
+            ids={deals.map((d) => d.id)}
             total={total}
-          />
+            query={listQuery(filters)}
+            owners={owners}
+            archived={archived !== ""}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-8">
+                    <SelectPage />
+                  </TableHead>
+                  <SortHead {...sorting} column="title" label="Title" />
+                  <SortHead {...sorting} column="company" label="Company" />
+                  <SortHead {...sorting} column="stage" label="Stage" />
+                  <SortHead {...sorting} column="close" label="Expected close" />
+                  <SortHead {...sorting} column="owner" label="Owner" />
+                  <SortHead {...sorting} column="value" label="Value" highestFirst className="text-right" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {deals.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell>
+                      <SelectRow id={d.id} label={d.title} />
+                    </TableCell>
+                    <TableCell>
+                      <Link href={`/deals/${d.id}`} className="font-medium hover:underline">
+                        {d.title}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{d.company?.name ?? "—"}</TableCell>
+                    <TableCell>{d.stage.name}</TableCell>
+                    <TableCell>{formatDay(d.closeDate)}</TableCell>
+                    <TableCell>{d.owner.name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(d.value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </BulkList>
+          <Pagination path="/deals" params={filters} page={page} total={total} />
         </>
       ) : (
         <>

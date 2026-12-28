@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "remind": "tsx prisma/remind.ts",
     "rescore": "tsx prisma/rescore.ts",
     "invite": "tsx prisma/invite.ts",
     "recover": "tsx prisma/recover.ts",

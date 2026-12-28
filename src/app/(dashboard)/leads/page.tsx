@@ -11,17 +11,20 @@ import {
   PageHeader,
   Pagination,
 } from "@/components/crm/page-parts";
-import { HintedLabel } from "@/components/crm/hint";
 import { PriorityBadge } from "@/components/crm/priority-badge";
+import { SavedFilters, SortHead } from "@/components/crm/list-tools";
+import { BulkList, SelectPage, SelectRow } from "@/components/crm/bulk";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ownedBy, requireUser } from "@/lib/access";
 import { leadWhere } from "@/lib/filters";
 import { fullName } from "@/lib/format";
+import { listQuery } from "@/lib/list-query";
 import { prisma } from "@/lib/prisma";
 import { listParams, ownerOptions } from "@/lib/queries";
 import { PRIORITY_HINT } from "@/lib/scoring";
 import { LEAD_STATUSES } from "@/types/crm";
+import { DEFAULT_SORT, leadOrder } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -34,12 +37,13 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     source: get("source"),
     owner: get("owner"),
     archived: get("archived"),
+    sort: get("sort"),
   };
   const where = leadWhere(user, get);
   const [leads, total, sources, owners] = await Promise.all([
     prisma.lead.findMany({
       where,
-      orderBy: [{ score: "desc" }, { createdAt: "desc" }],
+      orderBy: leadOrder(get("sort")),
       skip,
       take,
       include: { owner: { select: { name: true } } },
@@ -48,6 +52,8 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
     prisma.lead.groupBy({ by: ["source"], where: ownedBy(user), orderBy: { source: "asc" } }),
     ownerOptions(user),
   ]);
+
+  const sorting = { path: "/leads", params: filters, fallback: DEFAULT_SORT.leads };
 
   return (
     <>
@@ -67,6 +73,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
       <FilterBar
         path="/leads"
         get={get}
+        hidden={{ sort: get("sort") }}
         searchHint="Search by name, email or company"
         filters={[
           {
@@ -85,40 +92,54 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           ARCHIVED_FILTER,
         ]}
       />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>
-              <HintedLabel label="Score" hint={PRIORITY_HINT} />
-            </TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead>Company</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Source</TableHead>
-            <TableHead>Territory</TableHead>
-            <TableHead>Owner</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {leads.map((l) => (
-            <TableRow key={l.id}>
-              <TableCell>
-                <PriorityBadge score={l.score} />
-              </TableCell>
-              <TableCell>
-                <Link href={`/leads/${l.id}`} className="font-medium hover:underline">
-                  {fullName(l)}
-                </Link>
-              </TableCell>
-              <TableCell>{l.companyName ?? "—"}</TableCell>
-              <TableCell>{l.status}</TableCell>
-              <TableCell>{l.source}</TableCell>
-              <TableCell>{l.territory ?? "—"}</TableCell>
-              <TableCell>{l.owner.name}</TableCell>
+      <SavedFilters user={user} list="leads" params={filters} />
+      <BulkList
+        list="leads"
+        ids={leads.map((l) => l.id)}
+        total={total}
+        query={listQuery(filters)}
+        owners={owners}
+        archived={filters.archived !== ""}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8">
+                <SelectPage />
+              </TableHead>
+              <SortHead {...sorting} column="score" label="Score" hint={PRIORITY_HINT} highestFirst />
+              <SortHead {...sorting} column="name" label="Name" />
+              <SortHead {...sorting} column="company" label="Company" />
+              <SortHead {...sorting} column="status" label="Status" />
+              <SortHead {...sorting} column="source" label="Source" />
+              <SortHead {...sorting} column="territory" label="Territory" />
+              <SortHead {...sorting} column="owner" label="Owner" />
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {leads.map((l) => (
+              <TableRow key={l.id}>
+                <TableCell>
+                  <SelectRow id={l.id} label={fullName(l)} />
+                </TableCell>
+                <TableCell>
+                  <PriorityBadge score={l.score} />
+                </TableCell>
+                <TableCell>
+                  <Link href={`/leads/${l.id}`} className="font-medium hover:underline">
+                    {fullName(l)}
+                  </Link>
+                </TableCell>
+                <TableCell>{l.companyName ?? "—"}</TableCell>
+                <TableCell>{l.status}</TableCell>
+                <TableCell>{l.source}</TableCell>
+                <TableCell>{l.territory ?? "—"}</TableCell>
+                <TableCell>{l.owner.name}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </BulkList>
       <Pagination path="/leads" params={filters} page={page} total={total} />
     </>
   );

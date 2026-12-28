@@ -12,6 +12,10 @@ export const FIELD_TYPES = ["text", "number", "date", "select"] as const;
 export const PLAYBOOK_KINDS = ["checklist", "template"] as const;
 export const ONBOARDING_PHASES = ["kickoff", "implementation", "live"] as const;
 
+/** The record lists that share sorting, saved filters and bulk actions. */
+export const LISTS = ["leads", "contacts", "companies", "deals", "tasks"] as const;
+export type ListName = (typeof LISTS)[number];
+
 const required = (label: string, max = 200) =>
   z.string().trim().min(1, `${label} is required`).max(max, `${label} is too long`);
 
@@ -93,6 +97,25 @@ export const activitySchema = z.object({
   notes: required("Notes", 5000),
   occurredAt: z.iso.datetime("Enter a valid date and time").transform((v) => new Date(v)),
 });
+
+export const bulkOwnerSchema = z.object({ ownerId: required("New owner") });
+
+export const bulkTagSchema = z
+  .object({ add: tags, remove: tags })
+  .refine((t) => t.add.length + t.remove.length, { path: ["add"], message: "Enter at least one tag" })
+  .refine((t) => !t.add.some((tag) => t.remove.includes(tag)), {
+    path: ["remove"],
+    message: "A tag can't be both added and removed",
+  });
+
+/** Either the ticked rows, or everything the list's filters match. */
+export const bulkSelectionSchema = z.union([
+  z.object({ ids: z.array(z.string()).min(1).max(500) }),
+  z.object({ query: z.string().max(2000) }),
+]);
+export type BulkSelection = z.input<typeof bulkSelectionSchema>;
+
+export const savedFilterSchema = z.object({ name: required("Name", 50) });
 
 export const taskSchema = z.object({
   title: required("Title"),

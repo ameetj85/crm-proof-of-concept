@@ -39,6 +39,14 @@ If someone can't get in:
 - **Lost phone:** they can sign in with a backup code, or an admin can use **Users → Reset two-factor**.
 - **No admin can get in:** run `npm run recover -- you@example.com reset-2fa` on the server. It turns off two-factor for that account and prints a password reset link. Leave out `reset-2fa` to only get the link.
 
+## Everyday use
+
+- **Find anything:** the box at the top (or Ctrl+K) looks through leads, contacts, companies and deals as you type, and shows each match with where it was found. Enter opens the full results.
+- **Lists:** click a column heading to sort. **Save filter** keeps the current search, filters and order under a name only you see. CSV exports follow both.
+- **Several rows at once:** tick rows to archive them, change the tags of contacts and companies, or, for managers and admins, reassign them. When a list has more than one page, ticking the whole page offers **Select all** for everything the filters match. To hand over a departing rep's records, filter each list by that owner and reassign.
+- **Notifications:** the bell shows leads, deals, tasks and onboardings that others assign to you.
+- **Task email:** while the app is running, everyone with due or overdue tasks gets one email a day, after 8:00 server time. `REMINDER_HOUR` in `.env` changes the hour, each person can turn it off under **My account**, and `npm run remind` sends today's straight away. If the mail server refuses, the server log says `TASK REMINDERS NOT SENT` and it tries again every hour.
+
 ## Backups
 
 While the app is running, it copies the database to `backups/` once a day, checks the copy and keeps the newest 14. Failures are shown on the **Backups** page and written to the server log as `DATABASE BACKUP FAILED`.

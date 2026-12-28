@@ -9,6 +9,7 @@ import { duplicateWarning } from "@/lib/duplicates";
 import { fullName } from "@/lib/format";
 import { captureLead, refreshScore } from "@/lib/leads";
 import { assertLinks } from "@/lib/links";
+import { notifyAssigned } from "@/lib/notify";
 import { phoneKey } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { allowRequest } from "@/lib/rate-limit";
@@ -39,6 +40,7 @@ export async function createLead(formData: FormData) {
       const lead = await tx.lead.create({ data: { ...data, ownerId: owner } });
       await refreshScore(tx, lead.id);
       await audit(tx, user, "lead.create", lead.id, `Created lead ${fullName(lead)}`);
+      await notifyAssigned(tx, user, owner, "lead", { id: lead.id, label: fullName(lead) });
       return lead.id;
     });
     return { message: "Lead created", redirectTo: `/leads/${id}` };
@@ -60,6 +62,7 @@ export async function updateLead(id: string, formData: FormData) {
       await audit(tx, user, "lead.update", id, `Updated lead ${fullName(data)}`);
       if (owner !== before.ownerId) {
         await audit(tx, user, "lead.reassign", id, `Reassigned lead ${fullName(data)}`);
+        await notifyAssigned(tx, user, owner, "lead", { id, label: fullName(data) });
       }
     });
     return { message: "Lead saved" };
@@ -172,6 +175,7 @@ export async function convertLead(id: string, formData: FormData) {
         },
       });
       await audit(tx, user, "lead.convert", id, `Converted lead ${fullName(lead)} to deal ${deal.title}`);
+      await notifyAssigned(tx, user, ownerId, "deal", { id: deal.id, label: deal.title });
       return deal.id;
     });
     return { message: "Lead converted", redirectTo: `/deals/${dealId}` };

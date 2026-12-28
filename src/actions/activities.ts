@@ -30,6 +30,22 @@ export async function logActivity(
   });
 }
 
+/** Your own entries; managers and admins can correct anyone's. The timeline marks it as edited. */
+export async function updateActivity(id: string, formData: FormData) {
+  return runAction(async () => {
+    const user = await authorize({ activity: ["update"] });
+    const data = parseForm(activitySchema, formData);
+    const where = { id: String(id), archivedAt: null, ...ownedBy(user) };
+    if (!(await prisma.activity.count({ where }))) throw new ActionError("Activity not found.");
+    await prisma.$transaction(async (tx) => {
+      const activity = await tx.activity.update({ where, data: { ...data, editedAt: new Date() } });
+      if (activity.leadId) await refreshScore(tx, activity.leadId);
+      await audit(tx, user, "activity.update", activity.id, `Edited ${activity.type}`);
+    });
+    return { message: "Activity saved" };
+  });
+}
+
 /** Reps can read others' entries on their records, but only archive their own. */
 export async function setActivityArchived(id: string, archived: boolean) {
   return runAction(async () => {

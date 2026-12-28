@@ -50,3 +50,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /tests/.auth/
+
+# documentation is kept out of the repository
+*.md

@@ -12,14 +12,30 @@ export type CurrentUser = { id: string; name: string; email: string; role: Role 
 /** Message is safe to show to the user. */
 export class ActionError extends Error {}
 
-/** The signed-in user, or a redirect to /login. */
-export const requireUser = cache(async (): Promise<CurrentUser> => {
+/**
+ * The signed-in user, or a redirect to /login. Only for the account page and the layout around it:
+ * unlike requireUser(), it lets in admins who haven't set up two-factor yet.
+ */
+export const requireSignedIn = cache(async (): Promise<CurrentUser & { twoFactor: boolean }> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
-  const { id, name, email, role } = session.user;
+  const { id, name, email, role, twoFactorEnabled } = session.user;
   // Anything unexpected falls back to the most restricted role.
-  return { id, name, email, role: role === "admin" || role === "manager" ? role : "rep" };
+  return {
+    id,
+    name,
+    email,
+    role: role === "admin" || role === "manager" ? role : "rep",
+    twoFactor: twoFactorEnabled === true,
+  };
 });
+
+/** For every page and action. Admins must have two-factor sign-in: they can see and export everything. */
+export async function requireUser(): Promise<CurrentUser> {
+  const { twoFactor, ...user } = await requireSignedIn();
+  if (user.role === "admin" && !twoFactor) redirect("/account");
+  return user;
+}
 
 export async function can(user: CurrentUser, permissions: Permissions) {
   const { success } = await auth.api.userHasPermission({

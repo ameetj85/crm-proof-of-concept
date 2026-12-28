@@ -11,7 +11,9 @@ export default defineConfig({
   use: { ...devices["Desktop Chrome"], baseURL, trace: "retain-on-failure" },
   projects: [
     { name: "setup", testMatch: "auth.setup.ts" },
-    { name: "e2e", testMatch: "*.spec.ts", dependencies: ["setup"] },
+    { name: "e2e", testMatch: "*.spec.ts", testIgnore: "restore.spec.ts", dependencies: ["setup"] },
+    // Restoring signs everyone out and rewinds the shared database, so it runs after everything else.
+    { name: "restore", testMatch: "restore.spec.ts", dependencies: ["e2e"] },
   ],
   webServer: [
     { command: "tsx tests/mail-server.ts", url: "http://127.0.0.1:3125", reuseExistingServer: false },
@@ -25,6 +27,7 @@ export default defineConfig({
         DATABASE_URL: "file:./test.db",
         BETTER_AUTH_URL: baseURL,
         E2E: "1",
+        BACKUP_DIR: "./tests/.backups",
         // Override .env so tests can never send real email. lib/email.ts also refuses to.
         SMTP_HOST: "127.0.0.1",
         SMTP_PORT: "3025",

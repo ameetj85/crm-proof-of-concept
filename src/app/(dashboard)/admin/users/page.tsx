@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { inviteUser, revokeInvitation } from "@/actions/invitations";
-import { setUserBanned, setUserRole } from "@/actions/admin";
+import { createResetLink, resetTwoFactor, setUserBanned, setUserRole } from "@/actions/admin";
 import { ActionButton, ConfirmButton, RoleSelect } from "@/components/crm/action-buttons";
 import { Field, FormDialog, SelectField } from "@/components/crm/form";
+import { HintedLabel } from "@/components/crm/hint";
 import { Empty, PageHeader, Section } from "@/components/crm/page-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ export default async function UsersPage() {
   const me = await requirePagePermission({ user: ["list"] });
   const users = await prisma.user.findMany({
     orderBy: { name: "asc" },
-    select: { id: true, name: true, email: true, role: true, banned: true },
+    select: { id: true, name: true, email: true, role: true, banned: true, twoFactorEnabled: true },
   });
   const invitations = await prisma.invitation.findMany({
     where: { acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
@@ -52,6 +53,12 @@ export default async function UsersPage() {
             <TableHead>Email</TableHead>
             <TableHead>Role</TableHead>
             <TableHead>
+              <HintedLabel
+                label="Two-factor"
+                hint="Whether they enter a code from their phone at sign-in. Admins must"
+              />
+            </TableHead>
+            <TableHead>
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
@@ -72,32 +79,66 @@ export default async function UsersPage() {
                   action={setUserRole.bind(null, u.id)}
                 />
               </TableCell>
-              <TableCell className="text-right">
-                {u.id !== me.id &&
-                  (u.banned ? (
-                    <ActionButton
-                      size="sm"
-                      variant="outline"
-                      aria-label={`Unban ${u.email}`}
-                      hint="Let this person sign in again"
-                      action={setUserBanned.bind(null, u.id, false)}
+              <TableCell>{u.twoFactorEnabled ? "On" : "Off"}</TableCell>
+              <TableCell>
+                <div className="flex justify-end gap-1">
+                  {u.id !== me.id && (
+                    <FormDialog
+                      title={`Reset password for ${u.name}`}
+                      description="Creates a link for choosing a new password, in case the emailed one doesn't arrive. Their current password works until they use it."
+                      hint="Create a link so this person can choose a new password"
+                      submitLabel="Create link"
+                      submitHint="Create a link that works once"
+                      action={createResetLink.bind(null, u.id)}
+                      trigger={
+                        <Button size="sm" variant="ghost" aria-label={`Reset password for ${u.email}`}>
+                          Reset password
+                        </Button>
+                      }
                     >
-                      Unban
-                    </ActionButton>
-                  ) : (
+                      {null}
+                    </FormDialog>
+                  )}
+                  {u.id !== me.id && u.twoFactorEnabled && (
                     <ConfirmButton
                       size="sm"
-                      variant="outline"
-                      aria-label={`Ban ${u.email}`}
-                      hint="Sign this person out and block them. Their records are kept"
-                      title={`Ban ${u.name}?`}
-                      description="They are signed out immediately and can't sign in again until unbanned. Their records are kept."
-                      confirmLabel="Ban user"
-                      action={setUserBanned.bind(null, u.id, true)}
+                      variant="ghost"
+                      aria-label={`Reset two-factor for ${u.email}`}
+                      hint="Turn off their sign-in codes, for example after a lost phone"
+                      title={`Reset two-factor for ${u.name}?`}
+                      description="Make sure it's really them asking. They're signed out everywhere, and only their password protects the account until they set it up again."
+                      confirmLabel="Reset two-factor"
+                      action={resetTwoFactor.bind(null, u.id)}
                     >
-                      Ban
+                      Reset two-factor
                     </ConfirmButton>
-                  ))}
+                  )}
+                  {u.id !== me.id &&
+                    (u.banned ? (
+                      <ActionButton
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Unban ${u.email}`}
+                        hint="Let this person sign in again"
+                        action={setUserBanned.bind(null, u.id, false)}
+                      >
+                        Unban
+                      </ActionButton>
+                    ) : (
+                      <ConfirmButton
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Ban ${u.email}`}
+                        hint="Sign this person out and block them. Their records are kept"
+                        title={`Ban ${u.name}?`}
+                        description="They are signed out immediately and can't sign in again until unbanned. Their records are kept."
+                        confirmLabel="Ban user"
+                        action={setUserBanned.bind(null, u.id, true)}
+                      >
+                        Ban
+                      </ConfirmButton>
+                    ))}
+                </div>
               </TableCell>
             </TableRow>
           ))}

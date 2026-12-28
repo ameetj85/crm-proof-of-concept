@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 export const PASSWORD = "password123";
@@ -91,4 +92,34 @@ export async function swapIdInActions(page: Page, from: string, to: string) {
     await route.continue({ postData: body.replaceAll(from, to) });
   });
   return swapped;
+}
+
+/** The code an authenticator app would show now (RFC 6238). */
+export function totp(base32Key: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...base32Key].map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac("sha1", key).update(counter).digest();
+  const offset = hash[19] & 15;
+  return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+/** From the account page. Returns the authenticator key and the backup codes. */
+export async function setUpTwoFactor(page: Page, password = PASSWORD) {
+  const section = page.getByRole("region", { name: "Two-factor sign-in" });
+  await section.getByLabel("Your password").fill(password);
+  await section.getByRole("button", { name: "Set up" }).click();
+  const key = (await section.getByTestId("totp-key").innerText()).trim();
+  await section.getByLabel("6-digit code from the app").fill(totp(key));
+  await section.getByRole("button", { name: "Turn on" }).click();
+  await expect(section.getByRole("list", { name: "Backup codes" })).toBeVisible();
+  const codes = await section
+    .getByRole("list", { name: "Backup codes" })
+    .getByRole("listitem")
+    .allInnerTexts();
+  await section.getByRole("button", { name: "I've saved them" }).click();
+  await expect(section.getByRole("button", { name: "New backup codes" })).toBeVisible();
+  return { key, codes };
 }

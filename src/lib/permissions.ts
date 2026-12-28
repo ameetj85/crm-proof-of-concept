@@ -17,6 +17,7 @@ export const statement = {
   leadCapture: ["manage"],
   pipeline: ["manage"],
   audit: ["read"],
+  backup: ["manage"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -43,6 +44,7 @@ export const roles = {
     leadCapture: ["manage"],
     pipeline: ["manage"],
     audit: ["read"],
+    backup: ["manage"],
   }),
   manager: ac.newRole(teamRecords),
   // src/lib/access.ts narrows these to the rep's own records.

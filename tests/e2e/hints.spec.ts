@@ -33,6 +33,8 @@ const PAGES = [
   "/admin/fields",
   "/admin/leads",
   "/admin/audit",
+  "/admin/backups",
+  "/account",
 ];
 
 test("every control on every page has a hint", async ({ page }) => {
@@ -94,4 +96,12 @@ test("a control that can't be used says why", async ({ page }) => {
     .filter({ has: page.locator("select:disabled") })
     .hover();
   await expect(page.getByRole("tooltip")).toHaveText("You can't change your own role. Ask another admin");
+});
+
+test("the sign-in pages have hints", async ({ browser }) => {
+  const page = await (await browser.newContext({ storageState: undefined })).newPage();
+  for (const path of ["/login", "/forgot-password", "/two-factor", "/forms/lead"]) {
+    await page.goto(path);
+    expect(await withoutHint(page), path).toEqual([]);
+  }
 });

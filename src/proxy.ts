@@ -21,5 +21,6 @@ export const config = {
     "/onboarding/:path*",
     "/reports/:path*",
     "/admin/:path*",
+    "/account/:path*",
   ],
 };

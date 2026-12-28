@@ -25,6 +25,7 @@ const ENTITIES = [
   "playbook",
   "routing",
   "apikey",
+  "backup",
 ];
 
 export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {

@@ -9,6 +9,8 @@ import { audit } from "@/lib/audit";
 import { auth } from "@/lib/auth";
 import { ROLES } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { RESET_MINUTES } from "@/lib/password-reset-email";
+import { createPasswordResetLink, turnOffTwoFactor } from "@/lib/recovery";
 import { stageSchema } from "@/types/crm";
 
 /** Better Auth checks the caller's permission again and writes the audit entry (see lib/auth.ts). */
@@ -42,6 +44,48 @@ export async function setUserBanned(userId: string, banned: boolean) {
         : auth.api.unbanUser({ body: { userId }, headers: h }),
     );
     return { message: banned ? "User banned" : "User unbanned" };
+  });
+}
+
+/** Someone else's account. People manage their own on the account page, with their password. */
+async function otherUser(adminId: string, userId: string) {
+  const target = await prisma.user.findUnique({ where: { id: String(userId) } });
+  if (!target || target.id === adminId) throw new ActionError("User not found.");
+  return target;
+}
+
+/** For when the "Forgot password" email doesn't arrive. */
+export async function createResetLink(userId: string) {
+  return runAction(async () => {
+    const admin = await authorize({ user: ["set-password"] });
+    const target = await otherUser(admin.id, userId);
+    const value = await createPasswordResetLink(target.id);
+    await audit(
+      prisma,
+      admin,
+      "user.reset-link",
+      target.id,
+      `Created a password reset link for ${target.email}`,
+    );
+    return {
+      secret: {
+        label: `Send this link to ${target.name} privately. It works once, for ${RESET_MINUTES} minutes.`,
+        value,
+      },
+    };
+  });
+}
+
+/** For a lost phone. Admins then have to set it up again before they can do anything else. */
+export async function resetTwoFactor(userId: string) {
+  return runAction(async () => {
+    const admin = await authorize({ user: ["set-password"] });
+    const target = await otherUser(admin.id, userId);
+    await prisma.$transaction(async (tx) => {
+      await turnOffTwoFactor(tx, target.id);
+      await audit(tx, admin, "user.reset-two-factor", target.id, `Turned off two-factor for ${target.email}`);
+    });
+    return { message: "Two-factor sign-in turned off" };
   });
 }
 

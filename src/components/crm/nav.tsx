@@ -5,6 +5,7 @@ import {
   Building2,
   ClipboardList,
   Columns3,
+  DatabaseBackup,
   Handshake,
   LayoutDashboard,
   Inbox,
@@ -103,6 +104,12 @@ const ADMIN = [
     label: "Audit log",
     icon: ClipboardList,
     hint: "Who changed what, and when",
+  },
+  {
+    href: "/admin/backups",
+    label: "Backups",
+    icon: DatabaseBackup,
+    hint: "Back up, download and restore all data",
   },
 ];
 

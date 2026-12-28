@@ -44,12 +44,14 @@ next-env.d.ts
 # database & generated client
 *.db
 *.db-journal
+/backups/
 /src/generated
 
 # playwright
 /test-results/
 /playwright-report/
 /tests/.auth/
+/tests/.backups/
 
 # only the README is published
 *.md

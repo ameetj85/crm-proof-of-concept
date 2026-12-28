@@ -31,6 +31,32 @@ npm run invite -- you@example.com admin
 
 Reps see only their own records and can archive but not delete. Managers see and can delete all team records. Admins also manage users, pipeline stages and playbooks, custom fields and lead capture.
 
+Everyone can change their password and set up two-factor sign-in by clicking their name in the menu. Two-factor is required for admins: until it's set up, the account page is the only one they can open.
+
+If someone can't get in:
+
+- **Forgotten password:** "Forgot password?" on the sign-in page emails a link that works once, for an hour. If email isn't working, an admin can create the link with **Users → Reset password**.
+- **Lost phone:** they can sign in with a backup code, or an admin can use **Users → Reset two-factor**.
+- **No admin can get in:** run `npm run recover -- you@example.com reset-2fa` on the server. It turns off two-factor for that account and prints a password reset link. Leave out `reset-2fa` to only get the link.
+
+## Backups
+
+While the app is running, it copies the database to `backups/` once a day, checks the copy and keeps the newest 14. Failures are shown on the **Backups** page and written to the server log as `DATABASE BACKUP FAILED`.
+
+Admins can use the **Backups** page to back up now, download a copy or restore one. Restoring replaces all data, asks for your password, saves a safety copy first and signs everyone out. The same can be done from the command line:
+
+```bash
+npm run backup               # make one now
+npm run restore              # list them
+npm run restore -- <file>    # go back to one; the current data is saved first
+```
+
+By default the copies are on the same disk as the database, so set `BACKUP_DIR` in `.env` to another drive or a synced folder. `BACKUP_KEEP` changes how many are kept. Backups contain all customer data, so protect them like the database.
+
+Also keep a copy of `BETTER_AUTH_SECRET` somewhere safe. Two-factor sign-in can't be used after a restore without it.
+
+A backup marked **Older version** was made before an update changed the database, so it can only be restored from the command line. Stop the app, run `npm run restore -- <file>`, then `npx prisma migrate deploy`, and start the app again.
+
 ## Capturing leads
 
 Under **Lead capture**, admins find the public form link, routing rules, API keys and a webhook example. Email opens and clicks count towards a lead's score if your email tool posts them to `/api/leads/events`.

@@ -1,5 +1,6 @@
-import "server-only";
 import nodemailer from "nodemailer";
+
+// No "server-only" here: lib/auth.ts imports this, and the npm scripts import that.
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 

@@ -22,6 +22,9 @@ model User {
   banReason     String?
   banExpires    DateTime?
 
+  twoFactorEnabled Boolean?   @default(false)
+  twoFactor        TwoFactor?
+
   sessions     Session[]
   accounts     Account[]
   companies    Company[]
@@ -228,6 +231,20 @@ model Task {
   @@index([ownerId, completedAt])
   @@index([contactId])
   @@index([dealId])
+}
+
+/// Two-factor plugin. The secret and backup codes are encrypted with BETTER_AUTH_SECRET.
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  verified                Boolean?  @default(true) // false until the first code is confirmed
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([secret])
 }
 
 // No foreign keys on purpose: entries must outlive the records and users they describe.
